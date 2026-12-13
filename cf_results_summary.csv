@@ -1,0 +1,4 @@
+Model,k,RMSE,MAE,Precision@10,Recall@10,NDCG@10
+Popularity baseline,-,,,0.0558,0.05,0.0737
+User-Based CF,20,0.9226,0.7023,0.0733,0.0722,0.0975
+Item-Based CF,30,0.8883,0.6722,0.0479,0.0399,0.0615
