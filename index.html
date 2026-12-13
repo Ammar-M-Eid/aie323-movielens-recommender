@@ -10,7 +10,7 @@
 </head>
 <body>
   <main id="app" aria-label="MovieLens Recommender">
-    <p role="status">Loading the recommendation engine. The initial load downloads the Python runtime and MovieLens data.</p>
+    <p role="status">Loading MovieLens. A first visit can take about a minute while Python and the movie data download.</p>
   </main>
   <noscript>Enable JavaScript to run the recommender.</noscript>
   <script type="module">
@@ -35,7 +35,7 @@
           "https://files.pythonhosted.org/packages/f5/0e/090c52b122d8ec5fa37942c1410fea9cf04ce98bca0c84dde7f0aa11594d/python_multipart-0.0.34-py3-none-any.whl",
           "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl",
         ],
-        files: Object.fromEntries(projectFiles.map(name => [name, { url: new URL(name, document.baseURI).href }])),
+        files: Object.fromEntries(projectFiles.map(name => [name, { url: new URL(name === 'streamlit_app.py' ? name + '?view=2' : name, document.baseURI).href }])),
       }, host);
     } catch {
       host.textContent = "The app could not start. Reload the page or follow the local setup in the GitHub repository.";

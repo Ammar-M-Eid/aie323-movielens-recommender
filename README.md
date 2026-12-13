@@ -10,7 +10,7 @@ The project combines an exploratory MovieLens study, user and item collaborative
 
 ## Run on your computer
 
-Keep the originals together in the project folder. Use Python 3.12. Install the dependencies and start JupyterLab from that folder.
+Keep the originals together in the project folder. Use Python 3.12. Install the dependencies and launch the app from that folder.
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -19,21 +19,39 @@ python -m streamlit run streamlit_app.py
 
 Open http://localhost:8501. For the analysis notebook, install JupyterLab separately and open `Phase5_Evaluation_Tuning_Limitations.ipynb` from the Phase 5 archive. If you extract it, place it in the project folder or one level below.
 
-- **Similar to a movie** matches genre and tag profiles, with a genre-only option.
-- **Use my ratings** combines the feature vectors of the selected movies rated at least 3.5 stars. If all ratings are below 3.5 stars, it shows popular unseen titles.
-- **MovieLens user history** scores unseen titles using collaborative, content or popularity models. These are anonymous dataset profiles.
-- **Audience segments** shows the cluster sizes and preference profiles. **Model evaluation** displays the measured held-out scores.
+### Try the website in this order
+
+1. **Find movies** opens with real matches for Toy Story. Search for another title to update the list. **Why it appears** explains genre matches, related metadata, or a popular fallback.
+2. **Rate movies you’ve seen** lets you add up to five titles. Ratings of at least 3.5 stars build your preference profile. If every rating is lower, the app shows popular titles. It excludes all selected films.
+3. **Audience insights** explains the team’s three viewer groups. The second chart shows what each group rates above or below its usual star rating.
+4. **Compare models** explains five ranking measures, provides the full rating and ranking tables, and lets you test six methods with an anonymous sample viewer. No MovieLens account is required.
+
 
 ## Reproduce the analysis
 
 1. **EDA**. Open `Movie_Recommendation_EDA_final.ipynb` in the project folder. All 12 visualizations read the supplied archive.
 2. **Preprocessing**. The original `dataset prep.ipynb` and the GroupLens files are inside `Data mining.zip`. For a clean rebuild, extract that archive into a scratch folder and run the preparation notebook from its data directory. The supplied preprocessing artifacts already include the prepared split, sparse matrices, encoded movie features, and scaled/reduced user features.
 3. **Model development**. The original collaborative and content/K-means notebooks read the supplied prepared artifacts. Their historic per-model checks used the outer holdout for exploratory tuning and may use different candidate/relevance rules.
-4. **Final benchmark**. Open this archive's Phase 5 notebook and run the code under **Recompute the benchmark**. It uses an inner chronological validation split and the supplied outer test split. The CSV tables and figures under `results/` and `figures/` show the final comparisons.
+4. **Final benchmark**. Open this archive's Phase 5 notebook and run the code under **Recompute the benchmark**. It selects settings on an inner chronological validation split and compares them on the supplied outer partition. Earlier team experiments already consulted that outer partition, so treat the final scores as a retrospective comparison. The CSV tables and figures under `results/` and `figures/` show the final comparisons.
 
 ## Main results
 
 On 19,938 held-out movie ratings, User CF achieved the lowest RMSE (0.9191) and MAE (0.7048). Across 591 evaluable users, Hybrid CF had the highest NDCG@10 (0.1004), versus 0.0740 for popularity. Item CF reached 17.77% catalog coverage. The consolidated PDF report documents the protocol, EDA, findings and limitations.
+
+## Rubric evidence
+
+| Criterion | Marks | Where to find the evidence |
+|---|---:|---|
+| Data understanding and EDA | 4 | Report pp. 1–2 and the EDA notebook. The notebook contains 12 plots with interpretations, including distributions, popularity, correlation, time patterns and interaction sparsity. |
+| Preprocessing and feature engineering | 4 | The original preparation notebook and artifacts in the data archive and report p. 3. Includes cleaning, sparse ratings, genres, TF-IDF, train-only aggregate features, scaling and feature-reduction comparison. |
+| Data mining algorithms | 6 | Team development notebooks and the final benchmark. Includes user/item collaborative filtering, genre and tag profiles, popularity and mean baselines, hybrid CF and K-means. |
+| Evaluation, tuning and insights | 4 | Final benchmark and report pp. 4–5. Includes validation tuning, held-out rating and ranking metrics, catalog coverage and variety, error by item support and five actionable findings. |
+| Deployment | 6 | Public Streamlit app with live recommendations, input validation, explained results and interactive model and audience charts. |
+| Limitations and future work | 2 | Report p. 5 and presentation. Four prioritized improvements identify a concrete implementation and an evaluation measure. |
+| Report, repository and documentation | 1 | This repository and README, final PDF, notebooks, dependency list, presentation and recorded demonstration. |
+| Individual understanding and discussion | 3 | Week 13 discussion. Each of the six students is assessed individually. |
+
+**EDA chart index** — genre distribution, rating distribution, most-rated movies, highest-rated movies, mean rating by genre, ratings per user, ratings per movie, release years, rating activity over time, most-used tags, popularity versus average rating, and interaction sparsity.
 
 ## Week 13 submission
 
