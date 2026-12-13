@@ -6,7 +6,7 @@ The project combines an exploratory MovieLens study, user and item collaborative
 
 ## Open the deployed app
 
-[MovieLens Recommender](https://ammar-m-eid.github.io/aie323-movielens-recommender/) runs on GitHub Pages through Stlite. Allow time for the first visit to download Python, its libraries, and the MovieLens data. Recommendations are computed in the browser from the same training data and model code used locally.
+[MovieLens Recommender](https://ammar-m-eid.github.io/aie323-movielens-recommender/) opens a quick browser interface using the project’s trained catalog genre vectors and training popularity counts. Choose a title or enter ratings to compute a real recommendation list. [Open the full Streamlit dashboard](https://ammar-m-eid.github.io/aie323-movielens-recommender/?full=1) for the additional algorithms, audience charts, and evaluation. The full dashboard downloads its Python runtime on first visit and takes longer to start.
 
 ## Run on your computer
 
@@ -19,7 +19,7 @@ python -m streamlit run streamlit_app.py
 
 Open http://localhost:8501. For the analysis notebook, install JupyterLab separately and open `Phase5_Evaluation_Tuning_Limitations.ipynb` from the Phase 5 archive. If you extract it, place it in the project folder or one level below.
 
-### Try the website in this order
+### Try the full Streamlit dashboard
 
 1. **Find movies** opens with real matches for Toy Story. Search for another title to update the list. **Why it appears** explains genre matches, related metadata, or a popular fallback.
 2. **Rate movies you’ve seen** lets you add up to five titles. Ratings of at least 3.5 stars build your preference profile. If every rating is lower, the app shows popular titles. It excludes all selected films.
@@ -73,7 +73,7 @@ The six-member roster is included in the instructor-facing submission. Each stud
 
 ## Hosting
 
-GitHub Pages serves `index.html` from the repository root. For a server-hosted alternative on Streamlit Community Cloud, create an app from the GitHub repository, choose the main branch and use `streamlit_app.py` as the entry point. Select Python 3.12 under Advanced settings. The service installs `requirements.txt`. The application reads prepared data from `Data mining.zip`, segment labels from `user_clusters.csv` and verified metrics from `Phase5_Deliverables.zip`.
+GitHub Pages serves `index.html` from the repository root. The lightweight interface reads `recommendation_catalog.json`, generated from the original genre features and training counts by the export cell in the final evaluation notebook. The `?full=1` route runs the complete Streamlit source through Stlite. For a server-hosted alternative on Streamlit Community Cloud, create an app from the GitHub repository, choose the main branch and use `streamlit_app.py` as the entry point. Select Python 3.12 under Advanced settings. The service installs `requirements.txt`. The application reads prepared data from `Data mining.zip`, segment labels from `user_clusters.csv` and verified metrics from `Phase5_Deliverables.zip`.
 
 ## Dataset and license
 
