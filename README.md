@@ -62,14 +62,14 @@ On 19,938 held-out movie ratings, User CF achieved the lowest RMSE (0.9191) and 
 
 | Member | Full name | Student ID |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
-| 6 | | |
+| 1 | Omar Ali Abdelhafiz Morsi | 23102382 |
+| 2 | Ammar Mahmoud Eid | 23102389 |
+| 3 | Mohamed Ibrahim Mohamed Aly | 23102390 |
+| 4 | Haneen Wael Abdelhamed | 24100540 |
+| 5 | Manar Samir Mohamed | 24100644 |
+| 6 | Rodina Mahmoud Adel Ghanem | 24100549 |
 
-The six-member roster is included in the instructor-facing submission. Each student should be ready to explain the complete workflow and run the demo. Use the discussion prompts in the final evaluation notebook.
+Each student should be ready to explain the complete workflow and run the demo. Use the discussion prompts in the final evaluation notebook.
 
 ## Hosting
 
