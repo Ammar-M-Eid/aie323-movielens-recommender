@@ -26,7 +26,15 @@
       host.replaceChildren();
       mount({
         entrypoint: "streamlit_app.py",
-        prebuiltPackageNames: ["numpy", "pandas", "scipy", "scikit-learn", "threadpoolctl"],
+        prebuiltPackageNames: [
+          "numpy", "pandas", "scipy", "scikit-learn", "threadpoolctl",
+          "altair", "packaging", "pillow", "protobuf", "pyarrow",
+          "typing-extensions", "starlette", "anyio", "pyodide-http",
+        ],
+        requirements: [
+          "https://files.pythonhosted.org/packages/f5/0e/090c52b122d8ec5fa37942c1410fea9cf04ce98bca0c84dde7f0aa11594d/python_multipart-0.0.34-py3-none-any.whl",
+          "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl",
+        ],
         files: Object.fromEntries(projectFiles.map(name => [name, { url: new URL(name, document.baseURI).href }])),
       }, host);
     } catch {

@@ -4,6 +4,10 @@ AIE323 Data Mining · Guided Project 5 · Alamein International University
 
 The project combines an exploratory MovieLens study, user and item collaborative filtering, genre and tag profiles, K-means segmentation, a validation-tuned hybrid, and an interactive Streamlit app.
 
+## Open the deployed app
+
+[MovieLens Recommender](https://ammar-m-eid.github.io/aie323-movielens-recommender/) runs on GitHub Pages through Stlite. Allow time for the first visit to download Python, its libraries, and the MovieLens data. Recommendations are computed in the browser from the same training data and model code used locally.
+
 ## Run on your computer
 
 Keep the originals together in the project folder. Use Python 3.12. Install the dependencies and start JupyterLab from that folder.
@@ -49,9 +53,9 @@ On 19,938 held-out movie ratings, User CF achieved the lowest RMSE (0.9191) and 
 
 Each student should be ready to explain the complete workflow and run the demo. Use the discussion prompts in the final evaluation notebook.
 
-## Deploy on Streamlit Community Cloud
+## Hosting
 
-Create an app from the GitHub repository, choose the main branch and use `streamlit_app.py` as the entry point. Select Python 3.12 under Advanced settings. The service installs `requirements.txt`. The application reads prepared data from `Data mining.zip`, segment labels from `user_clusters.csv` and verified metrics from `Phase5_Deliverables.zip`.
+GitHub Pages serves `index.html` from the repository root. For a server-hosted alternative on Streamlit Community Cloud, create an app from the GitHub repository, choose the main branch and use `streamlit_app.py` as the entry point. Select Python 3.12 under Advanced settings. The service installs `requirements.txt`. The application reads prepared data from `Data mining.zip`, segment labels from `user_clusters.csv` and verified metrics from `Phase5_Deliverables.zip`.
 
 ## Dataset and license
 
