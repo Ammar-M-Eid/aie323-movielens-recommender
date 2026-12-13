@@ -69,7 +69,7 @@ On 19,938 held-out movie ratings, User CF achieved the lowest RMSE (0.9191) and 
 | 5 | | |
 | 6 | | |
 
-Each student should be ready to explain the complete workflow and run the demo. Use the discussion prompts in the final evaluation notebook.
+The six-member roster is included in the instructor-facing submission. Each student should be ready to explain the complete workflow and run the demo. Use the discussion prompts in the final evaluation notebook.
 
 ## Hosting
 
