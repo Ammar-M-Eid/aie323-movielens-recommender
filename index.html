@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore MovieLens recommendations and audience segments in an interactive Streamlit app.">
+  <link rel="icon" href="data:,">
   <title>MovieLens Recommender</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.css">
 </head>
@@ -25,7 +26,7 @@
       host.replaceChildren();
       mount({
         entrypoint: "streamlit_app.py",
-        requirements: ["numpy", "pandas", "scipy", "scikit-learn", "threadpoolctl"],
+        prebuiltPackageNames: ["numpy", "pandas", "scipy", "scikit-learn", "threadpoolctl"],
         files: Object.fromEntries(projectFiles.map(name => [name, { url: new URL(name, document.baseURI).href }])),
       }, host);
     } catch {

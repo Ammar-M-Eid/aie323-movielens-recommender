@@ -350,7 +350,7 @@ with audiences:
     metrics[2].metric("Average release year", f"{profile.avg_release_year.mean():.0f}")
     preferences = profile.filter(regex="^pref_").mean()
     preferences.index = preferences.index.str.removeprefix("pref_").str.replace("_", " ").str.title()
-    st.bar_chart(preferences.sort_values().rename("Average deviation from users' usual ratings"), horizontal=True, color="#297D79")
+    st.bar_chart(preferences.sort_values().rename("Average deviation from usual user ratings"), horizontal=True, color="#297D79")
 with evaluation:
     st.subheader("Held-out top-10 ranking")
     st.caption("591 MovieLens users with a held-out rating of at least four stars. NDCG gives greater weight to relevant titles nearer the top of a list.")
