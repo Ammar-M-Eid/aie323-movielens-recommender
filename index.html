@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore MovieLens recommendations and audience segments in an interactive Streamlit app.">
+  <title>MovieLens Recommender</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.css">
+</head>
+<body>
+  <main id="app" aria-label="MovieLens Recommender">
+    <p role="status">Loading the recommendation engine. The initial load downloads the Python runtime and MovieLens data.</p>
+  </main>
+  <noscript>Enable JavaScript to run the recommender.</noscript>
+  <script type="module">
+    const host = document.querySelector("#app");
+    const projectFiles = [
+      "streamlit_app.py",
+      "Data mining.zip",
+      "Phase5_Deliverables.zip",
+      "user_clusters.csv",
+    ];
+    try {
+      const { mount } = await import("https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.js");
+      host.replaceChildren();
+      mount({
+        entrypoint: "streamlit_app.py",
+        requirements: ["numpy", "pandas", "scipy", "scikit-learn", "threadpoolctl"],
+        files: Object.fromEntries(projectFiles.map(name => [name, { url: new URL(name, document.baseURI).href }])),
+      }, host);
+    } catch {
+      host.textContent = "The app could not start. Reload the page or follow the local setup in the GitHub repository.";
+    }
+  </script>
+</body>
+</html>
