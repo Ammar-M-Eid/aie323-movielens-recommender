@@ -1,4 +1,4 @@
-import {makeBonusModel, examples, presets, featureLabels} from "./bonus_model.mjs?v=2";
+import {makeBonusModel, examples, presets, featureLabels} from "./bonus_model.mjs?v=3";
 
 const by=id=>document.getElementById(id);
 function node(tag,value) {
@@ -12,7 +12,7 @@ const sources={
   ranking:["Phase 5 ranking benchmark","Top-ten evaluation on the supplied held-out comparison.","/blob/main/Phase5_Deliverables.zip"],
   audience:["Audience cluster summary","Counts come from the original team K-means profiles.","/blob/main/kmeans_cluster_summary.csv"],
   catalog:["Final modeling notebook","Matches are computed from the fitted genre and tag vectors.","/blob/main/Phase5_Deliverables.zip"],
-  training:["Prepared MovieLens dataset","Counts describe the original fitting interaction matrix.","/blob/main/Data%20mining.zip"],
+  training:["Prepared MovieLens dataset","Counts come from the prepared training and held-out rating files.","/blob/main/Data%20mining.zip"],
 };
 const panels={
   assistant:["Ask MovieLens","Explore the dataset, compare model results, or ask for movies like a title you know."],

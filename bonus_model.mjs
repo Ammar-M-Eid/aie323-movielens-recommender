@@ -119,17 +119,23 @@ export function makeBonusModel(catalog, snapshot) {
       }
     }
     const askedModel=Object.entries(aliases).find(([,pattern])=>pattern.test(q))?.[0];
-    const countQuestion=/\b(how many|number of)\s+(?:distinct |cleaned |catalog |training |held.out |test |star ){0,2}(ratings?|interactions?|films?|titles?|movies?|viewers?|users?)\b/i.exec(q);
-    if(countQuestion){
-      const entity=countQuestion[1];
-      if(/ratings?|interactions?/i.test(entity)){
-        const test=/\b(test|held.out)\b/i.test(q);
-        return evidence(test?"The rating benchmark evaluates "+num(snapshot.rating[0].test_ratings)+" held-out interactions.":
-          "The fitting matrix contains "+num(snapshot.fit.ratings)+" observed ratings.","training");
-      }
-      return evidence(/viewers?|users?/i.test(entity)
-        ?"There are "+num(snapshot.fit.viewers)+" viewers in the fitting matrix."
-        :"The catalog contains "+num(snapshot.fit.movies)+" cleaned movie titles.","training");
+    const countText=normalize(q);
+    const countQuestion=/\b(?:how many|number of|count of|total(?: number of)?)\s+(?:(?:distinct|cleaned|catalog|training|train|held out|test|star|rating|observed|fitting|movie|data)\s+){0,3}(rows?|records?|entries|observations?|samples?|ratings?|interactions?|films?|titles?|movies?|viewers?|users?)\b/.exec(countText);
+    const sizeQuestion=/\b(?:(?:row|record|observation) count|(?:dataset|data set|(?:training|train|fitting|test|held out) (?:set|sample)|sample) size|size of (?:the )?(?:dataset|data set|(?:training|train|fitting|test|held out) set)|how (?:big|large) is (?:the |your )?(?:dataset|data set|(?:training|train|fitting|test|held out) set))\b/.test(countText);
+    if(countQuestion || sizeQuestion){
+      const entity=countQuestion?.[1] || "rows";
+      if(/^(?:viewers?|users?)$/.test(entity))
+        return evidence("There are "+num(snapshot.fit.viewers)+" viewers in the fitting matrix.","training");
+      if(/^(?:films?|titles?|movies?)$/.test(entity))
+        return evidence("The catalog contains "+num(snapshot.fit.movies)+" cleaned movie titles.","training");
+      const training=snapshot.fit.ratings;
+      const test=snapshot.rating[0].test_ratings;
+      if(/\b(?:test|testing|held out|holdout)\b/.test(countText))
+        return evidence("The held-out test set has "+num(test)+" rating rows.","rating");
+      if(/\b(?:train|training|fitting|fit)\b/.test(countText))
+        return evidence("The training set has "+num(training)+" observed rating rows.","training");
+      return evidence("The cleaned ratings dataset has "+num(training+test)+" rows: "+
+        num(training)+" training rows and "+num(test)+" held-out test rows.","training");
     }
     if(/\b(how many|number of)\b/i.test(q) && !rules.audience.test(q) && !rules.dataset.test(q)){
       return evidence("I don’t have project evidence for that count. Try asking how many movies, viewers, or ratings are in MovieLens.",null);

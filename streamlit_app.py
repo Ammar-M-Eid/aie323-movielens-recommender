@@ -342,16 +342,33 @@ def answer_project_question(question, ranking, rating_error, clusters, state, mo
         "Global mean": r"global mean", "User mean": r"user mean", "Item mean": r"item mean",
     }
     named = next((name for name, pattern in aliases.items() if re.search(r"\b(?:" + pattern + r")\b", q)), None)
-    count = re.search(r"\b(how many|number of)\s+(?:distinct |cleaned |catalog |training |held.out |test |star ){0,2}(ratings?|interactions?|films?|titles?|movies?|viewers?|users?)\b", q)
-    if count:
-        entity = count[2]
-        if re.search(r"ratings?|interactions?", entity):
-            if re.search(r"\b(test|held.out)\b", q):
-                return f"The rating benchmark evaluates {int(rating_error.test_ratings.iloc[0]):,} held-out ratings."
-            return f"There are {state['ratings'].nnz:,} observed ratings in the fitting matrix."
-        if re.search(r"viewers?|users?", entity):
+    count_text = re.sub(r"[^\w]+", " ", q)
+    count = re.search(
+        r"\b(?:how many|number of|count of|total(?: number of)?)\s+"
+        r"(?:(?:distinct|cleaned|catalog|training|train|held out|test|star|rating|observed|fitting|movie|data)\s+){0,3}"
+        r"(rows?|records?|entries|observations?|samples?|ratings?|interactions?|films?|titles?|movies?|viewers?|users?)\b",
+        count_text,
+    )
+    size_question = re.search(
+        r"\b(?:(?:row|record|observation) count|(?:dataset|data set|(?:training|train|fitting|test|held out) (?:set|sample)|sample) size|"
+        r"size of (?:the )?(?:dataset|data set|(?:training|train|fitting|test|held out) set)|"
+        r"how (?:big|large) is (?:the |your )?(?:dataset|data set|(?:training|train|fitting|test|held out) set))\b",
+        count_text,
+    )
+    if count or size_question:
+        entity = count[1] if count else "rows"
+        if re.fullmatch(r"viewers?|users?", entity):
             return f"There are {len(state['users']):,} viewers in the fitting matrix."
-        return f"The catalog contains {len(state['items']):,} cleaned movie titles."
+        if re.fullmatch(r"films?|titles?|movies?", entity):
+            return f"The catalog contains {len(state['items']):,} cleaned movie titles."
+        training = state["ratings"].nnz
+        test = int(rating_error.test_ratings.iloc[0])
+        if re.search(r"\b(?:test|testing|held out|holdout)\b", count_text):
+            return f"The held-out test set has {test:,} rating rows."
+        if re.search(r"\b(?:train|training|fitting|fit)\b", count_text):
+            return f"The training set has {training:,} observed rating rows."
+        return (f"The cleaned ratings dataset has {training+test:,} rows: "
+                f"{training:,} training rows and {test:,} held-out test rows.")
     if re.search(r"\b(rmse|mae|rating (error|prediction)|predict\w* (star )?ratings?|star ratings?|rating accuracy)\b", q):
         metric = "mae" if "mae" in q and "rmse" not in q else "rmse"
         high = bool(re.search(r"\b(highest|worst|largest)\b", q))

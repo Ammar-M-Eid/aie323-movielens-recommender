@@ -26,6 +26,15 @@ audit=json.loads(process.stdout)
 sources=[a["source"] for a in audit["answers"]]
 assert sources==["ranking","rating","audience","catalog","ranking","training","ranking","rating","catalog",None],sources
 additional = [
+    ("how many rows you have ?", "100,832", "training"),
+    ("What is the row count of the dataset?", "100,832", "training"),
+    ("How big is the dataset?", "100,832", "training"),
+    ("What is the total number of observations?", "100,832", "training"),
+    ("What is the training set size?", "80,894", "training"),
+    ("How many records are in the test set?", "19,938", "rating"),
+    ("how many train rows?", "80,894", "training"),
+    ("held-out sample size?", "19,938", "rating"),
+
     ("What is the RMSE for Item CF?", "Item CF", "rating"),
     ("What is the NDCG for User CF?", "User CF", "ranking"),
     ("How many movies are in the catalog?", "9,737", "training"),
@@ -46,6 +55,9 @@ with ZipFile(root/"Phase5_Deliverables.zip") as z:
     ranks=pd.read_csv(z.open("results/phase5_ranking_benchmark.csv"))
     rating=pd.read_csv(z.open("results/phase5_rating_benchmark.csv"))
 groups=pd.read_csv("user_clusters.csv")
+for question, expected, _ in additional[:8]:
+    response = answer_project_question(question, ranks, rating, groups, state, movies)
+    assert expected in response, (question, response)
 winners=(ranks.loc[ranks.ndcg.idxmax()],rating.loc[rating.rmse.idxmin()])
 assert winners[0].model in audit["answers"][0]["text"] and f"{winners[0].ndcg:.4f}" in audit["answers"][0]["text"]
 assert winners[1].model in audit["answers"][1]["text"] and f"{winners[1].rmse:.4f}" in audit["answers"][1]["text"]

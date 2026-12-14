@@ -186,7 +186,7 @@ async function openFullDashboard() {
         "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl",
       ],
       files: Object.fromEntries(names.map(name => [name, {
-        url: new URL(name === "streamlit_app.py" ? name + "?view=ux2" : name, document.baseURI).href,
+        url: new URL(name === "streamlit_app.py" ? name + "?view=ux3" : name, document.baseURI).href,
       }])),
     }, element("streamlit"));
   } catch {
