@@ -3,260 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Find movies using the AIE323 MovieLens genre model, or open the full Streamlit dashboard.">
-  <title>MovieLens Recommender</title>
+  <meta name="description" content="Get movie recommendations from the AIE323 MovieLens project.">
+  <title>Find movies · MovieLens</title>
   <link rel="icon" href="data:,">
-  <style id="quick-styles">
-    :root {color-scheme:light; --ink:#192f39; --quiet:#425860; --line:#d4e2e0; --teal:#175f57; --paper:#fff; --background:#f2f7f6}
-    * {box-sizing:border-box}
-    body {margin:0;color:var(--ink);background:var(--background);font:1rem/1.55 system-ui,sans-serif}
-    main {width:min(100% - 2rem,65rem);margin:0 auto;padding:2.4rem 0}
-    h1,h2,p {margin-top:0} h1 {line-height:1.12;font-size:clamp(2.15rem,5vw,3.5rem);margin-bottom:.45rem}
-    h2 {line-height:1.2;font-size:1.35rem}
-    a {color:var(--teal);text-underline-offset:.17em}
-    .quiet,#status {color:var(--quiet)}
-    .resources {display:flex;gap:.8rem 1.15rem;flex-wrap:wrap;margin:1.05rem 0 1.5rem}
-    .panel {background:var(--paper);border:1px solid var(--line);border-radius:.85rem;padding:clamp(.9rem,3vw,1.55rem);margin-bottom:1rem}
-    .switch {display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
-    input,select,button {font:inherit;color:inherit;max-width:100%}
-    label {font-weight:650;display:block;margin-bottom:.25rem}
-    input,select {border:1px solid #829994;border-radius:.45rem;background:#fff;min-height:2.65rem;padding:.45rem .65rem}
-    #search,#matches {width:100%;margin-bottom:.65rem}
-    button {border:1px solid #829994;background:white;border-radius:.45rem;padding:.5rem .8rem;min-height:2.65rem;cursor:pointer}
-    button[aria-pressed=true],button.primary {background:var(--teal);color:white;border-color:var(--teal)}
-    button:disabled {color:#526462;background:#eef3f2;cursor:default;border-color:var(--line)}
-    :focus-visible {outline:3px solid #376dce;outline-offset:2px}
-    .choice {display:grid;grid-template-columns:minmax(0,1fr) minmax(6.5rem,auto) auto;gap:.5rem;align-items:center;margin:.5rem 0}
-    .choice label {margin:0}
-    table {width:100%;border-collapse:collapse}
-    th,td {border-top:1px solid var(--line);padding:.65rem .35rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-    th:first-child,td:first-child {width:2.5rem}
-    td:last-child {color:var(--quiet)}
-    .full {background:white}
-    .full main {width:100%;padding:0}
-    .runtime-note {max-width:43rem;margin:1rem auto;padding:1rem}
-    @media(max-width:31rem){main {padding:1.5rem 0}.choice {grid-template-columns:1fr auto}.choice label{grid-column:1/-1}}
-    [hidden] {display:none!important}
-  </style>
+  <link id="quick-styles" rel="stylesheet" href="./movielens.css?v=2">
 </head>
 <body>
-  <main id="app">
-    <section id="quick">
-      <h1>MovieLens Recommender</h1>
-      <p class="quiet">Pick a movie you like or rate a few you’ve seen. We’ll find other films with similar genres.</p>
-      <nav class="resources" aria-label="Project resources">
-        <a href="./bonus.html">Ask MovieLens and try what-if analysis</a>
-        <a href="?full=1">Open full Streamlit dashboard</a>
-        <a href="./MovieLens_Demo.mp4">Watch the project demo</a>
-        <a href="https://github.com/Ammar-M-Eid/aie323-movielens-recommender">Project files and rubric</a>
-      </nav>
-      <section class="panel" aria-label="Recommendation inputs">
-        <div class="switch" role="group" aria-label="How to find movies">
-          <button id="similar" type="button" aria-pressed="true">Pick one movie</button>
-          <button id="personal" type="button" aria-pressed="false">Rate movies you’ve seen</button>
-        </div>
-        <label for="search">Search by movie title or year</label>
-        <input id="search" type="search" placeholder="Try Toy Story or Jurassic Park" autocomplete="off">
-        <label for="matches">Choose a movie</label>
-        <select id="matches" disabled></select>
-        <div id="rate" hidden>
-          <button id="add" type="button" disabled>Add movie to ratings</button>
-          <p class="quiet">Add up to five movies. Give favorites at least 3.5 stars.</p>
-          <div id="ratings"></div>
-          <button id="recommend" class="primary" type="button" disabled>Recommend movies</button>
-        </div>
-        <p id="status" role="status">Loading the MovieLens movie catalog…</p>
-      </section>
-      <section id="results" class="panel" hidden aria-labelledby="result-title">
-        <h2 id="result-title"></h2>
-        <p class="quiet" id="result-note"></p>
-        <table>
-          <thead><tr><th scope="col">#</th><th scope="col">Movie</th><th scope="col">Why it appears</th></tr></thead>
-          <tbody id="movies"></tbody>
-        </table>
-      </section>
-      <p class="quiet">AIE323 Data Mining · Project 5 · GroupLens MovieLens ml-latest-small</p>
-      <noscript>Enable JavaScript to use the movie recommender.</noscript>
-    </section>
-    <section id="full" hidden aria-label="Full Streamlit dashboard">
-      <div style="max-width: 43rem; margin: 1rem auto; padding: 1rem">
-        <p><a href="./">Return to quick recommendations</a></p>
-        <p role="status">Loading the full dashboard. The first visit downloads Python and its libraries and can take a few minutes.</p>
+  <div id="quick">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a class="wordmark" href="./">Movie<span>Lens</span></a>
+        <nav class="nav" aria-label="Project">
+          <a href="./" aria-current="page">Find movies</a>
+          <a href="./bonus.html#assistant">Ask MovieLens</a>
+          <a href="./bonus.html#what-if">What-if lab</a>
+        </nav>
       </div>
-      <div id="streamlit"></div>
-    </section>
-  </main>
-  <script type="module">
-    const element = id => document.getElementById(id);
-
-    async function openFullDashboard() {
-      document.body.classList.add("full");
-      element("quick").hidden = true;
-      element("full").hidden = false;
-      element("quick-styles").remove();
-      const stylesheet = document.createElement("link");
-      stylesheet.rel = "stylesheet";
-      stylesheet.href = "https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.css";
-      document.head.append(stylesheet);
-      const names = ["streamlit_app.py", "Data mining.zip", "Phase5_Deliverables.zip", "user_clusters.csv"];
-      try {
-        const { mount } = await import("https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.js");
-        mount({
-          entrypoint: "streamlit_app.py",
-          prebuiltPackageNames: [
-            "numpy", "pandas", "scipy", "scikit-learn", "threadpoolctl",
-            "altair", "packaging", "pillow", "protobuf", "pyarrow",
-            "typing-extensions", "starlette", "anyio", "pyodide-http",
-          ],
-          requirements: [
-            "https://files.pythonhosted.org/packages/f5/0e/090c52b122d8ec5fa37942c1410fea9cf04ce98bca0c84dde7f0aa11594d/python_multipart-0.0.34-py3-none-any.whl",
-            "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl",
-          ],
-          files: Object.fromEntries(names.map(name => [name, {
-            url: new URL(name === "streamlit_app.py" ? name + "?view=bonus1" : name, document.baseURI).href,
-          }])),
-        }, element("streamlit"));
-      } catch {
-        element("streamlit").textContent = "The full dashboard could not start. You can still use quick recommendations or follow the repository’s local setup.";
-      }
-    }
-
-    async function openQuickRecommender() {
-      const inputs = element("matches");
-      const ratings = new Map();
-      let mode = "similar";
-      const response = await fetch("./recommendation_catalog.json");
-      if (!response.ok) throw new Error("Catalog download failed");
-      const { movies, genres } = await response.json();
-      const catalog = movies.map(([id, title, mask, count]) => {
-        const flags = genres.flatMap((_, i) => mask & (1 << i) ? [i] : []);
-        return { id, title, flags, count };
-      });
-      const byId = new Map(catalog.map(movie => [movie.id, movie]));
-      const example = byId.get(1);
-      element("search").value = example.title;
-
-      function setMatches() {
-        const text = element("search").value.toLowerCase().trim();
-        const found = catalog.filter(movie => movie.title.toLowerCase().includes(text)).slice(0, 20);
-        inputs.replaceChildren(...found.map(movie => new Option(movie.title, String(movie.id))));
-        inputs.disabled = !found.length;
-        element("add").disabled = !found.length || ratings.size >= 5;
-        element("status").textContent = found.length ? "" : "No matching titles. Try a shorter search.";
-      }
-
-      function renderResults(seeds, excluded, heading) {
-        const vector = genres.map(() => 0);
-        for (const [movie, weight] of seeds) {
-          if (!movie.flags.length) continue;
-          const unitWeight = weight / Math.sqrt(movie.flags.length);
-          for (const genre of movie.flags) vector[genre] += unitWeight;
-        }
-        const top = catalog.filter(movie => !excluded.has(movie.id)).map(movie => {
-          const overlap = movie.flags.filter(genre => vector[genre] > 0);
-          const similarity = overlap.length
-            ? overlap.reduce((sum, genre) => sum + vector[genre], 0) / Math.sqrt(movie.flags.length)
-            : 0;
-          return { movie, overlap, similarity };
-        }).sort((a, b) => (b.similarity - a.similarity) || (b.movie.count - a.movie.count) || (a.movie.id - b.movie.id)).slice(0, 10);
-        element("movies").replaceChildren(...top.map(({ movie, overlap }, index) => {
-          const row = document.createElement("tr");
-          const reason = overlap.length ? "Shared genres: " + overlap.map(i => genres[i]).join(", ") : "Popular pick";
-          for (const value of [index + 1, movie.title, reason]) {
-            const cell = document.createElement("td");
-            cell.textContent = value;
-            row.append(cell);
-          }
-          return row;
-        }));
-        element("result-title").textContent = heading;
-        element("result-note").textContent = seeds.length
-          ? "Ranked using the team’s genre-similarity model. Popular titles fill gaps where there are no genre matches."
-          : "These are the most-rated unseen movies. Rate at least one movie 3.5 stars or higher for personalized matches.";
-        element("results").hidden = false;
-      }
-
-      function chooseMovie() {
-        if (!inputs.value || mode !== "similar") return;
-        const movie = byId.get(Number(inputs.value));
-        renderResults([[movie, 1]], new Set([movie.id]), "More like " + movie.title);
-      }
-
-      function renderRatings() {
-        element("ratings").replaceChildren(...Array.from(ratings, ([id, rating]) => {
-          const row = document.createElement("div");
-          row.className = "choice";
-          const label = document.createElement("label");
-          label.htmlFor = "stars-" + id;
-          label.textContent = byId.get(id).title;
-          const stars = document.createElement("select");
-          stars.id = label.htmlFor;
-          for (let n = 1; n <= 10; n++) stars.add(new Option((n / 2).toFixed(1) + " stars", String(n / 2)));
-          stars.value = String(rating);
-          stars.addEventListener("change", () => ratings.set(id, Number(stars.value)));
-          const remove = document.createElement("button");
-          remove.type = "button";
-          remove.textContent = "Remove";
-          remove.setAttribute("aria-label", "Remove " + byId.get(id).title);
-          remove.addEventListener("click", () => {
-            ratings.delete(id);
-            renderRatings();
-            element("results").hidden = true;
-            element("search").focus();
-          });
-          row.append(label, stars, remove);
-          return row;
-        }));
-        element("recommend").disabled = !ratings.size;
-        element("add").disabled = !inputs.value || ratings.size >= 5;
-      }
-
-      function setMode(value) {
-        mode = value;
-        element("similar").setAttribute("aria-pressed", value === "similar");
-        element("personal").setAttribute("aria-pressed", value === "personal");
-        element("rate").hidden = value === "similar";
-        element("results").hidden = true;
-        element("status").textContent = "";
-        if (value === "similar") chooseMovie();
-        else renderRatings();
-      }
-
-      element("search").addEventListener("input", () => {
-        setMatches();
-        if (mode === "similar" && inputs.value) chooseMovie();
-      });
-      inputs.addEventListener("change", chooseMovie);
-      element("similar").addEventListener("click", () => setMode("similar"));
-      element("personal").addEventListener("click", () => setMode("personal"));
-      element("add").addEventListener("click", () => {
-        const id = Number(inputs.value);
-        if (!id || ratings.size >= 5) return;
-        if (ratings.has(id)) {
-          element("status").textContent = "That movie is already in your ratings.";
-          return;
-        }
-        ratings.set(id, 4);
-        element("status").textContent = "Added " + byId.get(id).title + ".";
-        element("results").hidden = true;
-        renderRatings();
-      });
-      element("recommend").addEventListener("click", () => {
-        const seeds = Array.from(ratings).filter(([, stars]) => stars >= 3.5)
-          .map(([id, stars]) => [byId.get(id), stars - 2.5]);
-        renderResults(seeds, new Set(ratings.keys()), "Your recommendations");
-      });
-      setMatches();
-      chooseMovie();
-    }
-
-    if (new URLSearchParams(location.search).has("full")) {
-      openFullDashboard();
-    } else {
-      openQuickRecommender().catch(() => {
-        element("status").textContent = "The movie catalog could not be loaded. Reload this page or use the full Streamlit dashboard.";
-      });
-    }
-  </script>
+    </header>
+    <main class="wrap" id="main">
+      <div class="hero">
+        <h1>Find your next movie</h1>
+        <p>Pick a film for similar titles, or rate a few you’ve seen to get a list based on your taste.</p>
+      </div>
+      <div class="layout">
+        <section class="panel" aria-labelledby="discovery-title">
+          <h2 id="discovery-title">Start with a movie</h2>
+          <div class="switch" role="group" aria-label="Recommendation method">
+            <button id="similar" type="button" aria-pressed="true">Pick a title</button>
+            <button id="personal" type="button" aria-pressed="false">Rate movies</button>
+          </div>
+          <div class="field">
+            <label id="search-label" for="search">Search by title or year</label>
+            <input id="search" type="text" inputmode="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="matches" placeholder="Try Toy Story" autocomplete="off" disabled>
+            <ul id="matches" class="search-options" role="listbox" aria-label="Matching movies" hidden></ul>
+          </div>
+          <div id="ratings" hidden>
+            <p class="section-note" id="rating-info">Add up to 5 rated movies. Ratings of 3.5 stars or higher shape your list.</p>
+            <div id="rating-rows"></div>
+          </div>
+          <p id="status" class="status" role="status">Loading the MovieLens catalog…</p>
+        </section>
+        <section id="results" class="panel" aria-labelledby="result-title">
+          <h2 id="result-title">Recommendations</h2>
+          <p class="section-note" id="result-note">Movie matches will appear here.</p>
+          <ol class="movie-list" id="movies"></ol>
+        </section>
+      </div>
+      <noscript>Enable JavaScript to browse movie recommendations.</noscript>
+    </main>
+    <footer class="wrap site-footer">
+      <span>AIE323 Data Mining · GroupLens MovieLens ml-latest-small</span>
+      <a href="?full=1">Research dashboard</a>
+    </footer>
+  </div>
+  <section id="full" hidden aria-label="Research dashboard">
+    <div style="max-width: 43rem; margin: 1rem auto; padding: 1rem;">
+      <p><a href="./">Return to movie recommendations</a></p>
+      <p role="status">Loading the research dashboard. The first visit downloads the Python runtime.</p>
+    </div>
+    <div id="streamlit"></div>
+  </section>
+  <script type="module" src="./browse.mjs?v=2"></script>
 </body>
 </html>

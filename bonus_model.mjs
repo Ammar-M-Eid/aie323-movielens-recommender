@@ -3,7 +3,7 @@ const rules = {
   ranking: /\b(ndcg|ranking|ranked|precision|recall|best (recommender|model)|top model)\b/i,
   coverage: /\b(coverage|reach|catalog exposure|variety|diversity)\b/i,
   audience: /\b(cluster(s|ing)?|audience|segments?|viewer groups?|silhouette)\b/i,
-  dataset: /\b(dataset|sparsity|interactions|how many|matrix|train(ing)? (rows|ratings))\b/i,
+  dataset: /\b(dataset|sparseness|sparsity|interactions|matrix|train(ing)? (rows|ratings))\b/i,
   movies: /\b(recommend|recommendations?|movies? like|films? like|similar|match(es|ing)?|related|alternatives?)\b/i,
 };
 export const featureLabels = { genres: "Genres", tags: "Genres and tags" };
@@ -22,6 +22,17 @@ export const presets = [
    explanation:"Both inputs fall below 3.5 stars, so the model switches to the training-popularity fallback."},
 ];
 const num = value => Number(value).toLocaleString("en-US");
+const aliases = {
+  "Hybrid CF": /\b(hybrid cf|hybrid collaborative filtering|the hybrid)\b/i,
+  "User CF": /\b(user cf|user.based collaborative filtering|similar viewers)\b/i,
+  "Item CF": /\b(item cf|item.based collaborative filtering)\b/i,
+  "Popularity": /\b(popularity|most.rated movies)\b/i,
+  "Genre profile": /\b(genre profile|genres.only)\b/i,
+  "Genre + tag TF-IDF": /\b(tf.idf|genres and tags)\b/i,
+  "Global mean": /\b(global mean)\b/i,
+  "User mean": /\b(user mean)\b/i,
+  "Item mean": /\b(item mean)\b/i,
+};
 const normalize = text => text.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g," ").trim();
 
 const trainingQuestions = {
@@ -107,30 +118,50 @@ export function makeBonusModel(catalog, snapshot) {
         return evidence("The five strongest genre-and-tag matches for "+movie.title+" are "+result.items.map(item=>item.title).join("; ")+". These are metadata matches.","catalog");
       }
     }
+    const askedModel=Object.entries(aliases).find(([,pattern])=>pattern.test(q))?.[0];
+    const countQuestion=/\b(how many|number of)\s+(?:distinct |cleaned |catalog |training |held.out |test |star ){0,2}(ratings?|interactions?|films?|titles?|movies?|viewers?|users?)\b/i.exec(q);
+    if(countQuestion){
+      const entity=countQuestion[1];
+      if(/ratings?|interactions?/i.test(entity)){
+        const test=/\b(test|held.out)\b/i.test(q);
+        return evidence(test?"The rating benchmark evaluates "+num(snapshot.rating[0].test_ratings)+" held-out interactions.":
+          "The fitting matrix contains "+num(snapshot.fit.ratings)+" observed ratings.","training");
+      }
+      return evidence(/viewers?|users?/i.test(entity)
+        ?"There are "+num(snapshot.fit.viewers)+" viewers in the fitting matrix."
+        :"The catalog contains "+num(snapshot.fit.movies)+" cleaned movie titles.","training");
+    }
+    if(/\b(how many|number of)\b/i.test(q) && !rules.audience.test(q) && !rules.dataset.test(q)){
+      return evidence("I don’t have project evidence for that count. Try asking how many movies, viewers, or ratings are in MovieLens.",null);
+    }
     const explicit=["rating","coverage","ranking","audience","dataset"].find(intent=>rules[intent].test(q));
     const intent=explicit || retrieveIntent(q);
     if (intent==="rating") {
       const metric=/mae/i.test(q) && !/rmse/i.test(q)?"mae":"rmse";
       const high=/\b(highest|worst|largest)\b/i.test(q);
-      const best=[...snapshot.rating].sort((a,b)=>high?b[metric]-a[metric]:a[metric]-b[metric])[0];
+      const chosen=snapshot.rating.find(row=>row.model===askedModel);
+      if(askedModel&&!chosen) return evidence(askedModel+" has no measured star-rating error in this project’s benchmark.",null);
+      const best=chosen||[...snapshot.rating].sort((a,b)=>high?b[metric]-a[metric]:a[metric]-b[metric])[0];
       const other=metric==="rmse"?"mae":"rmse";
-      return evidence(best.model+" has the "+(high?"highest":"lowest")+" held-out "+metric.toUpperCase()+" ("+best[metric].toFixed(4)+
+      const lead=chosen?"has held-out ":"has the "+(high?"highest":"lowest")+" held-out ";
+      return evidence(best.model+" "+lead+metric.toUpperCase()+" ("+best[metric].toFixed(4)+
         "). Its "+other.toUpperCase()+" is "+best[other].toFixed(4)+" across "+num(best.test_ratings)+" test ratings. Lower values indicate smaller star-prediction errors.","rating");
     }
-    if (intent==="coverage") {
-      const metric=/(variety|diversity)/i.test(q) ? "genre_distance" : "coverage_pct";
-      const best=[...snapshot.ranking].sort((a,b)=>b[metric]-a[metric])[0];
-      return evidence(metric==="coverage_pct" ? best.model+" reached the largest share of the catalog ("+best.coverage_pct.toFixed(2)+"%)."
-        : best.model+" had the largest average genre distance within recommendation lists ("+best.genre_distance.toFixed(4)+").","ranking");
-    }
-    if (intent==="ranking") {
-      const metric=/precision/i.test(q)?"precision":/recall/i.test(q)?"recall":"ndcg";
-      const best=[...snapshot.ranking].sort((a,b)=>b[metric]-a[metric])[0];
-      return evidence(best.model+" led "+({precision:"Precision@10",recall:"Recall@10",ndcg:"NDCG@10"}[metric])+
-        " at "+best[metric].toFixed(4)+" across "+num(best.users)+" evaluable viewers. This is a retrospective benchmark.","ranking");
+    if (intent==="coverage" || intent==="ranking") {
+      const metric=intent==="coverage"?(/(variety|diversity)/i.test(q)?"genre_distance":"coverage_pct"):
+        /precision/i.test(q)?"precision":/recall/i.test(q)?"recall":"ndcg";
+      const chosen=snapshot.ranking.find(row=>row.model===askedModel);
+      if(askedModel&&!chosen) return evidence(askedModel+" has no measured ranking result in this project’s benchmark.",null);
+      const lowest=/\b(lowest|worst|smallest)\b/i.test(q);
+      const best=chosen||[...snapshot.ranking].sort((a,b)=>lowest?a[metric]-b[metric]:b[metric]-a[metric])[0];
+      const label=({precision:"Precision@10",recall:"Recall@10",ndcg:"NDCG@10",coverage_pct:"catalog coverage",genre_distance:"mean genre distance"})[metric];
+      const value=metric==="coverage_pct"?best[metric].toFixed(2)+"%":best[metric].toFixed(4);
+      const verb=chosen?"recorded":lowest?"had the lowest "+label+" at":"led "+label+" at";
+      const score=chosen?label+" of "+value:value;
+      return evidence(best.model+" "+verb+" "+score+" across "+num(best.users)+" evaluable viewers. This is a retrospective benchmark.","ranking");
     }
     if (intent==="audience") {
-      return evidence(snapshot.audience.map(group=>group.cluster_name+": "+num(group.viewers)+" viewers").join("; ")+
+      return evidence(snapshot.audience.length+" audience groups. "+snapshot.audience.map(group=>group.cluster_name+": "+num(group.viewers)+" viewers").join("; ")+
         ". The silhouette score was "+snapshot.fit.silhouette.toFixed(3)+", indicating weak separation between groups.","audience");
     }
     if (intent==="dataset") {

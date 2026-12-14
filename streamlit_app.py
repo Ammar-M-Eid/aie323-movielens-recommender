@@ -332,30 +332,58 @@ def answer_project_question(question, ranking, rating_error, clusters, state, mo
                 return f"{movies.iloc[movie].title} has no usable genre/tag features. The app uses its popularity fallback."
             choices = top_items(scores.round(7), state["popularity"], [movie], 5)
             return f"Genre-and-tag matches for {movies.iloc[movie].title}: " + "; ".join(movies.iloc[choices].title) + ". Source: fitted MovieLens content vectors."
+    aliases = {
+        "Hybrid CF": r"hybrid cf|hybrid collaborative filtering",
+        "User CF": r"user cf|user.based collaborative filtering|similar viewers",
+        "Item CF": r"item cf|item.based collaborative filtering",
+        "Popularity": r"popularity|most.rated movies",
+        "Genre profile": r"genre profile|genres.only",
+        "Genre + tag TF-IDF": r"tf.idf|genres and tags",
+        "Global mean": r"global mean", "User mean": r"user mean", "Item mean": r"item mean",
+    }
+    named = next((name for name, pattern in aliases.items() if re.search(r"\b(?:" + pattern + r")\b", q)), None)
+    count = re.search(r"\b(how many|number of)\s+(?:distinct |cleaned |catalog |training |held.out |test |star ){0,2}(ratings?|interactions?|films?|titles?|movies?|viewers?|users?)\b", q)
+    if count:
+        entity = count[2]
+        if re.search(r"ratings?|interactions?", entity):
+            if re.search(r"\b(test|held.out)\b", q):
+                return f"The rating benchmark evaluates {int(rating_error.test_ratings.iloc[0]):,} held-out ratings."
+            return f"There are {state['ratings'].nnz:,} observed ratings in the fitting matrix."
+        if re.search(r"viewers?|users?", entity):
+            return f"There are {len(state['users']):,} viewers in the fitting matrix."
+        return f"The catalog contains {len(state['items']):,} cleaned movie titles."
     if re.search(r"\b(rmse|mae|rating (error|prediction)|predict\w* (star )?ratings?|star ratings?|rating accuracy)\b", q):
         metric = "mae" if "mae" in q and "rmse" not in q else "rmse"
-        high = re.search(r"\b(highest|worst|largest)\b", q) is not None
-        row = rating_error.loc[rating_error[metric].idxmax() if high else rating_error[metric].idxmin()]
+        high = bool(re.search(r"\b(highest|worst|largest)\b", q))
+        rows = rating_error.loc[rating_error.model.eq(named)] if named else rating_error
+        if rows.empty:
+            return f"{named} has no measured star-rating error in this benchmark."
+        row = rows.loc[rows[metric].idxmax() if high else rows[metric].idxmin()]
         other = "mae" if metric == "rmse" else "rmse"
-        order = "highest" if high else "lowest"
-        return (f"{row.model} has the {order} {metric.upper()} ({row[metric]:.4f}). "
+        order = "" if named else "highest " if high else "lowest "
+        return (f"{row.model} has {order}held-out {metric.upper()} ({row[metric]:.4f}). "
                 f"Its {other.upper()} is {row[other]:.4f} across {int(row.test_ratings):,} held-out ratings. "
                 "Source: Phase 5 rating benchmark.")
-    if re.search(r"\b(coverage|reach|catalog exposure|variety|diversity)\b", q):
-        metric = "genre_distance" if re.search(r"variety|diversity", q) else "coverage_pct"
-        row = ranking.loc[ranking[metric].idxmax()]
-        message = (f"{row.model} covered {row.coverage_pct:.2f}% of the catalog."
-                   if metric == "coverage_pct" else f"{row.model} had the highest mean genre distance ({row.genre_distance:.4f}).")
-        return message + " Source: Phase 5 ranking benchmark."
-    if re.search(r"\b(ndcg|ranking|ranked|precision|recall|best (model|recommender)|top model)\b", q):
-        metric = "precision" if "precision" in q else "recall" if "recall" in q else "ndcg"
-        label = {"ndcg": "NDCG@10", "precision": "Precision@10", "recall": "Recall@10"}[metric]
-        row = ranking.loc[ranking[metric].idxmax()]
-        return f"{row.model} led {label} at {row[metric]:.4f} across {int(row.users):,} evaluable viewers. Source: Phase 5 retrospective ranking benchmark."
+    if re.search(r"\b(coverage|reach|catalog exposure|variety|diversity|ndcg|ranking|ranked|precision|recall|best (model|recommender)|top model)\b", q):
+        metrics = {
+            r"variety|diversity": ("genre_distance", "mean genre distance"),
+            r"coverage|reach|catalog exposure": ("coverage_pct", "catalog coverage"),
+            r"precision": ("precision", "Precision@10"),
+            r"recall": ("recall", "Recall@10"),
+        }
+        metric, label = next((values for pattern, values in metrics.items() if re.search(pattern, q)), ("ndcg", "NDCG@10"))
+        low = bool(re.search(r"\b(lowest|worst|smallest)\b", q))
+        rows = ranking.loc[ranking.model.eq(named)] if named else ranking
+        if rows.empty:
+            return f"{named} has no measured ranking result in this benchmark."
+        row = rows.loc[rows[metric].idxmin() if low else rows[metric].idxmax()]
+        score = f"{row[metric]:.2f}%" if metric == "coverage_pct" else f"{row[metric]:.4f}"
+        order = "" if named else "lowest " if low else "highest "
+        return f"{row.model} recorded {order}{label} of {score} across {int(row.users):,} evaluable viewers. Source: Phase 5 retrospective ranking benchmark."
     if re.search(r"\b(clusters?|audience|segments?|viewer groups?|silhouette)\b", q):
         grouped = clusters.cluster_name.value_counts().sort_index()
-        return "; ".join(f"{name}: {count} viewers" for name, count in grouped.items()) + ". Source: the team’s audience profiles."
-    if re.search(r"\b(dataset|sparsity|interactions|how many|matrix|training ratings)\b", q):
+        return f"{len(grouped)} audience groups. " + "; ".join(f"{name}: {count} viewers" for name, count in grouped.items()) + ". Source: the team’s audience profiles."
+    if re.search(r"\b(dataset|sparsity|interactions|matrix|training ratings)\b", q):
         if re.search(r"\b(test|held.out)\b", q) and re.search(r"ratings?|interactions?", q):
             return f"The rating benchmark evaluates {int(rating_error.test_ratings.iloc[0]):,} held-out ratings. Source: Phase 5 rating benchmark."
         users, items = state["ratings"].shape
@@ -376,26 +404,34 @@ def simulate_profile(state, picks, stars, feature):
     return top_items(scores.round(7), state["popularity"], picks, 10), fallback
 
 
-def show_bonus(movies, state, clusters, ranking, rating_error, catalog, title_labels):
-    st.subheader("Ask the MovieLens data assistant")
-    st.write("Ask about catalog size, model results, audience groups or a named movie. The assistant retrieves evidence from this project.")
+def show_assistant(movies, state, clusters, ranking, rating_error):
+    st.subheader("Ask MovieLens")
+    st.caption("Ask about model scores, audience groups, the dataset, or a named movie.")
     questions = [
         "Which model had the best ranking quality?", "Which model predicts star ratings most accurately?",
         "What are the audience groups like?", "What movies match Toy Story?",
     ]
-    example = st.selectbox("Example question", ["Type your own", *questions])
+    def use_example():
+        st.session_state["bonus_question"] = st.session_state["bonus_example"]
+    with st.expander("Example questions"):
+        st.selectbox("Choose a question to try", questions, index=None, key="bonus_example", on_change=use_example)
     with st.form("project_assistant"):
-        question = st.text_input("Your question", max_chars=240)
+        question = st.text_input("Your question", max_chars=240, key="bonus_question")
         ask = st.form_submit_button("Ask", type="primary")
     if ask:
-        asked = question.strip() or (example if example in questions else "")
-        st.session_state["bonus_answer"] = answer_project_question(asked, ranking, rating_error, clusters, state, movies)
-    if "bonus_answer" in st.session_state:
-        st.write(st.session_state["bonus_answer"])
+        asked = question.strip()
+        st.session_state["bonus_answer"] = (asked, answer_project_question(asked, ranking, rating_error, clusters, state, movies)) if asked else None
+    if st.session_state.get("bonus_answer"):
+        asked, response = st.session_state["bonus_answer"]
+        st.caption(asked)
+        st.write(response)
+    elif ask:
+        st.info("Enter a question or choose an example.")
 
-    st.divider()
-    st.subheader("What-if recommendation simulator")
-    st.write("Adjust two titles, their ratings, or the feature source. Compare the actual top ten under the two settings.")
+
+def show_simulator(movies, state, catalog, title_labels):
+    st.subheader("What-if lab")
+    st.caption("The two rankings update when you change a rating or the feature source.")
     scenarios = {
         "Raise Toy Story from 3 to 5 stars": ((1,480), (3.0,4.0), (5.0,4.0), ("genres","genres")),
         "Add tags to the genres baseline": ((1,480), (4.0,4.0), (4.0,4.0), ("genres","tfidf")),
@@ -406,27 +442,21 @@ def show_bonus(movies, state, clusters, ranking, rating_error, catalog, title_la
     item_ids, before, after, sources = scenarios[scenario]
     feature_names = {"genres": "Genres", "tfidf": "Genres and tags"}
     st.caption("Only ratings of at least 3.5 stars shape the profile. The team’s popularity baseline is used without usable liked movies.")
-    with st.form(prefix + "_sim"):
-        picks = [st.selectbox(f"Movie {i+1}", catalog, index=catalog.index(state["items"].get_loc(mid)),
-                              format_func=title_labels.get, key=f"{prefix}_movie_{i}") for i, mid in enumerate(item_ids)]
-        cols = st.columns(2)
-        fields = []
-        for col, label, defaults, default_source in zip(cols, ("Original", "What-if"), (before, after), sources):
-            with col:
-                st.markdown(f"**{label}**")
-                stars = [st.slider(f"{label} rating for movie {i+1}", .5, 5.0, value, .5,
-                                   key=f"{prefix}_{label}_{i}") for i,value in enumerate(defaults)]
-                feature = st.selectbox(f"{label} features", list(feature_names), index=list(feature_names).index(default_source),
-                                       format_func=feature_names.get, key=f"{prefix}_{label}_features")
-                fields.append((stars,feature))
-        compare = st.form_submit_button("Compare recommendations", type="primary")
-    if compare:
-        if len(set(picks)) != 2:
-            st.session_state.pop(prefix+"_comparison",None)
-            st.warning("Choose two different movies.")
-        else:
-            st.session_state[prefix+"_comparison"] = [simulate_profile(state,picks,*settings) for settings in fields]
-    result = st.session_state.get(prefix+"_comparison")
+    picks = [st.selectbox(f"Movie {i+1}", catalog, index=catalog.index(state["items"].get_loc(mid)),
+                          format_func=title_labels.get, key=f"{prefix}_movie_{i}") for i, mid in enumerate(item_ids)]
+    fields = []
+    for col, label, defaults, default_source in zip(st.columns(2), ("Original", "What-if"), (before, after), sources):
+        with col:
+            st.markdown(f"**{label}**")
+            stars = [st.slider(f"{label} rating for movie {i+1}", .5, 5.0, value, .5,
+                               key=f"{prefix}_{label}_{i}") for i,value in enumerate(defaults)]
+            feature = st.selectbox(f"{label} features", list(feature_names), index=list(feature_names).index(default_source),
+                                   format_func=feature_names.get, key=f"{prefix}_{label}_features")
+            fields.append((stars,feature))
+    if len(set(picks)) != 2:
+        st.warning("Choose two different movies.")
+        return
+    result = [simulate_profile(state, picks, *settings) for settings in fields]
     if result:
         titles = []
         for col,label,(indices,fallback) in zip(st.columns(2),("Original top 10","What-if top 10"),result):
@@ -455,7 +485,7 @@ if __name__ == "__main__":
     title_labels = movies.title.to_dict()
     catalog = sorted(title_labels, key=lambda index: title_labels[index].casefold())
     example = state["items"].get_loc(1)
-    discovery, audiences, evaluation, assistant_lab = st.tabs(["Find movies", "Audience insights", "Compare models", "Ask & what-if"])
+    discovery, audiences, evaluation, assistant_lab, what_if_lab = st.tabs(["Find movies", "Audience insights", "Compare models", "Ask MovieLens", "What-if lab"])
 
     with discovery:
         mode = st.radio("How do you want to find movies?", ["Pick one movie", "Rate movies you’ve seen"], horizontal=True)
@@ -572,6 +602,9 @@ if __name__ == "__main__":
             show_list(scores, excluded, 10, score_label)
 
     with assistant_lab:
-        show_bonus(movies, state, clusters, ranking, rating_error, catalog, title_labels)
+        show_assistant(movies, state, clusters, ranking, rating_error)
+
+    with what_if_lab:
+        show_simulator(movies, state, catalog, title_labels)
 
     st.caption("Data: GroupLens MovieLens ml-latest-small. AIE323 Data Mining · Project 5.")

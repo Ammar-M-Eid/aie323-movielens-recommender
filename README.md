@@ -6,9 +6,10 @@ The project combines an exploratory MovieLens study, user and item collaborative
 
 ## Open the deployed app
 
-[MovieLens Recommender](https://ammar-m-eid.github.io/aie323-movielens-recommender/) opens a quick browser interface using the project’s trained catalog genre vectors and training popularity counts. Choose a title or enter ratings to compute a real recommendation list. [Open the full Streamlit dashboard](https://ammar-m-eid.github.io/aie323-movielens-recommender/?full=1) for the additional algorithms, audience charts, and model evaluation. The dashboard also includes an Ask & what-if tab. The full dashboard downloads its Python runtime on first visit and takes longer to start.
-
-[Open the public bonus page](https://ammar-m-eid.github.io/aie323-movielens-recommender/bonus.html) for the data assistant and what-if simulator. It loads the fitted content vectors and project evidence directly in the browser.
+- [Find movies](https://ammar-m-eid.github.io/aie323-movielens-recommender/) lets you search for a title or build a profile from up to five ratings. The recommendations update as you change the inputs.
+- [Ask MovieLens](https://ammar-m-eid.github.io/aie323-movielens-recommender/bonus.html#assistant) answers from the project’s data and explains where its evidence comes from.
+- [What-if lab](https://ammar-m-eid.github.io/aie323-movielens-recommender/bonus.html#what-if) shows two live rankings and their genre mix. Pick a preset or open **Customize this scenario**.
+- [Research dashboard](https://ammar-m-eid.github.io/aie323-movielens-recommender/?full=1) runs the full Streamlit app with all models, audience charts, and evaluation. Its first visit downloads the Python runtime.
 
 ## Run on your computer
 
@@ -27,7 +28,7 @@ Open http://localhost:8501. For the analysis notebook, install JupyterLab separa
 2. **Rate movies you’ve seen** lets you add up to five titles. Ratings of at least 3.5 stars build your preference profile. If every rating is lower, the app shows popular titles. It excludes all selected films.
 3. **Audience insights** explains the team’s three viewer groups. The second chart shows what each group rates above or below its usual star rating.
 4. **Compare models** explains five ranking measures, provides the full rating and ranking tables, and lets you test six methods with an anonymous sample viewer. No MovieLens account is required.
-5. **Ask & what-if** answers from the project’s benchmarks, catalog, and audience groups. Two movie selections, four ratings, and the feature-source controls determine the two recommendation lists.
+5. **Ask MovieLens** retrieves answers from the project’s benchmarks, catalog, and audience groups. **What-if lab** recomputes both lists when you change a title, rating, or feature source.
 
 
 ## Reproduce the analysis
@@ -73,7 +74,7 @@ The public [Ask MovieLens and compare scenarios](https://ammar-m-eid.github.io/a
 | Add tags while keeping both ratings at 4 | **0/10** shared titles | The same ratings are used in a different feature space. |
 | Lower Jumanji from 4 to 2 | **0/10** shared titles | Both ratings fall below 3.5, so training popularity supplies the new list. |
 
-The simulator shows both ranked lists, shared and moved titles, and comparative genre bars. These scenario results describe model sensitivity. They do not establish causation.
+The simulator updates both ranked lists, shared and moved titles, and comparative genre bars as settings change. These scenario results describe model sensitivity. They do not establish causation.
 
 Rebuild the bonus snapshot and verify both implementations:
 

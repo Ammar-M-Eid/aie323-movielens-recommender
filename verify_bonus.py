@@ -25,6 +25,21 @@ process=subprocess.run(["node","--input-type=module","-e",node],cwd=root,check=T
 audit=json.loads(process.stdout)
 sources=[a["source"] for a in audit["answers"]]
 assert sources==["ranking","rating","audience","catalog","ranking","training","ranking","rating","catalog",None],sources
+additional = [
+    ("What is the RMSE for Item CF?", "Item CF", "rating"),
+    ("What is the NDCG for User CF?", "User CF", "ranking"),
+    ("How many movies are in the catalog?", "9,737", "training"),
+    ("How many planets are there?", "don’t have project evidence", None),
+    ("What was the lowest Precision?", "had the lowest", "ranking"),
+]
+node_extra = node.split("const questions=", 1)[0] + (
+    "const requests=" + json.dumps([case[0] for case in additional]) +
+    "; console.log(JSON.stringify(requests.map(q=>model.answer(q))));"
+)
+extra_run = subprocess.run(["node","--input-type=module","-e",node_extra],cwd=root,check=True,capture_output=True,text=True,encoding="utf-8")
+for (_,expected,source),result in zip(additional,json.loads(extra_run.stdout),strict=True):
+    assert result["source"] == source and expected in result["text"], result
+
 movies,genre,tags,train,_=load_project(root)
 state=build_training_state(train,movies,genre,tags)
 with ZipFile(root/"Phase5_Deliverables.zip") as z:
