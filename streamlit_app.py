@@ -182,11 +182,11 @@ def hybrid_scores(user_score, item_score, alpha):
 
 
 import os
+import re
 
 import streamlit as st
 
 
-st.set_page_config(page_title="MovieLens Recommender", page_icon="🎬", layout="centered")
 root = Path(os.environ.get("MOVIELENS_PROJECT_ROOT", Path(__file__).resolve().parent))
 
 MODEL_NAMES = {
@@ -311,131 +311,267 @@ def show_content_list(picks, weights, features, size, excluded):
     show_list(scores, excluded, size, "Match score", source_genres=genres)
 
 
-st.title("MovieLens Recommender")
-st.write("Find something to watch by picking a movie you like or rating a few you’ve seen.")
-try:
-    movies, state, clusters, settings, ranking, rating_error = app_data(root)
-except (OSError, KeyError, ValueError):
-    st.error("The MovieLens data could not be loaded. Reload this page. For a local run, check that both project archives and the audience CSV are beside the app.")
-    st.stop()
+def answer_project_question(question, ranking, rating_error, clusters, state, movies):
+    q = question.casefold()
+    recommendation = re.search(r"\b(recommend(?:ations?)?|similar|matches?|related|movies? like)\b", q)
+    if recommendation:
+        normalize_title = lambda text: re.sub(r"[\W_]+", " ", text.casefold()).strip()
+        query = f" {normalize_title(question)} "
+        candidates = []
+        for idx, title in enumerate(movies.title):
+            full = normalize_title(title)
+            short = normalize_title(re.sub(r"\s+\(\d{4}\)\s*$", "", title))
+            if len(full) >= 3 and f" {full} " in query:
+                candidates.append((len(full), state["popularity"][idx], -idx))
+            elif len(short) >= 3 and f" {short} " in query:
+                candidates.append((len(short), state["popularity"][idx], -idx))
+        if candidates:
+            movie = -max(candidates)[2]
+            scores = seed_scores(np.array([movie]), np.ones(1), state["tfidf"])
+            if not scores.any():
+                return f"{movies.iloc[movie].title} has no usable genre/tag features. The app uses its popularity fallback."
+            choices = top_items(scores.round(7), state["popularity"], [movie], 5)
+            return f"Genre-and-tag matches for {movies.iloc[movie].title}: " + "; ".join(movies.iloc[choices].title) + ". Source: fitted MovieLens content vectors."
+    if re.search(r"\b(rmse|mae|rating (error|prediction)|predict\w* (star )?ratings?|star ratings?|rating accuracy)\b", q):
+        metric = "mae" if "mae" in q and "rmse" not in q else "rmse"
+        high = re.search(r"\b(highest|worst|largest)\b", q) is not None
+        row = rating_error.loc[rating_error[metric].idxmax() if high else rating_error[metric].idxmin()]
+        other = "mae" if metric == "rmse" else "rmse"
+        order = "highest" if high else "lowest"
+        return (f"{row.model} has the {order} {metric.upper()} ({row[metric]:.4f}). "
+                f"Its {other.upper()} is {row[other]:.4f} across {int(row.test_ratings):,} held-out ratings. "
+                "Source: Phase 5 rating benchmark.")
+    if re.search(r"\b(coverage|reach|catalog exposure|variety|diversity)\b", q):
+        metric = "genre_distance" if re.search(r"variety|diversity", q) else "coverage_pct"
+        row = ranking.loc[ranking[metric].idxmax()]
+        message = (f"{row.model} covered {row.coverage_pct:.2f}% of the catalog."
+                   if metric == "coverage_pct" else f"{row.model} had the highest mean genre distance ({row.genre_distance:.4f}).")
+        return message + " Source: Phase 5 ranking benchmark."
+    if re.search(r"\b(ndcg|ranking|ranked|precision|recall|best (model|recommender)|top model)\b", q):
+        metric = "precision" if "precision" in q else "recall" if "recall" in q else "ndcg"
+        label = {"ndcg": "NDCG@10", "precision": "Precision@10", "recall": "Recall@10"}[metric]
+        row = ranking.loc[ranking[metric].idxmax()]
+        return f"{row.model} led {label} at {row[metric]:.4f} across {int(row.users):,} evaluable viewers. Source: Phase 5 retrospective ranking benchmark."
+    if re.search(r"\b(clusters?|audience|segments?|viewer groups?|silhouette)\b", q):
+        grouped = clusters.cluster_name.value_counts().sort_index()
+        return "; ".join(f"{name}: {count} viewers" for name, count in grouped.items()) + ". Source: the team’s audience profiles."
+    if re.search(r"\b(dataset|sparsity|interactions|how many|matrix|training ratings)\b", q):
+        if re.search(r"\b(test|held.out)\b", q) and re.search(r"ratings?|interactions?", q):
+            return f"The rating benchmark evaluates {int(rating_error.test_ratings.iloc[0]):,} held-out ratings. Source: Phase 5 rating benchmark."
+        users, items = state["ratings"].shape
+        observed = state["ratings"].nnz
+        return f"The fitting matrix has {users:,} viewers, {items:,} films and {observed:,} observed ratings. It is {1-observed/(users*items):.2%} sparse. Source: MovieLens fitting data."
+    if recommendation:
+        return "Include a MovieLens title, such as “What movies match Toy Story?”"
+    return "I don’t have project evidence for that question. Ask about a benchmark metric, audience group, dataset size, or a named movie."
 
-title_labels = movies.title.to_dict()
-catalog = sorted(title_labels, key=lambda index: title_labels[index].casefold())
-example = state["items"].get_loc(1)
-discovery, audiences, evaluation = st.tabs(["Find movies", "Audience insights", "Compare models"])
 
-with discovery:
-    mode = st.radio("How do you want to find movies?", ["Pick one movie", "Rate movies you’ve seen"], horizontal=True)
-    with st.expander("Recommendation settings"):
-        size = st.slider("Number of recommendations", min_value=5, max_value=20, value=10)
-        source = st.radio("Match using", ["Genres and tags", "Genres only"], horizontal=True,
-                          help="Tags add descriptions such as mood and theme when viewers provided them.")
-    features = "tfidf" if source == "Genres and tags" else "genres"
+def simulate_profile(state, picks, stars, feature):
+    positive = np.asarray(stars) >= 3.5
+    scores = (seed_scores(np.asarray(picks)[positive], np.asarray(stars)[positive] - 2.5, state[feature])
+              if positive.any() else state["popularity"])
+    fallback = not positive.any() or not scores.any()
+    if fallback:
+        scores = state["popularity"]
+    return top_items(scores.round(7), state["popularity"], picks, 10), fallback
 
-    if mode == "Pick one movie":
-        seed = st.selectbox("Pick a movie you like", catalog, index=catalog.index(example), format_func=title_labels.get,
-                            help="Type part of the title or its release year to search.")
-        if seed is not None:
-            st.subheader(f"More like {title_labels[seed]}")
-            st.caption("Pick another title to update this list. The movie you picked is excluded.")
-            show_content_list([seed], np.ones(1), features, size, [seed])
+
+def show_bonus(movies, state, clusters, ranking, rating_error, catalog, title_labels):
+    st.subheader("Ask the MovieLens data assistant")
+    st.write("Ask about catalog size, model results, audience groups or a named movie. The assistant retrieves evidence from this project.")
+    questions = [
+        "Which model had the best ranking quality?", "Which model predicts star ratings most accurately?",
+        "What are the audience groups like?", "What movies match Toy Story?",
+    ]
+    example = st.selectbox("Example question", ["Type your own", *questions])
+    with st.form("project_assistant"):
+        question = st.text_input("Your question", max_chars=240)
+        ask = st.form_submit_button("Ask", type="primary")
+    if ask:
+        asked = question.strip() or (example if example in questions else "")
+        st.session_state["bonus_answer"] = answer_project_question(asked, ranking, rating_error, clusters, state, movies)
+    if "bonus_answer" in st.session_state:
+        st.write(st.session_state["bonus_answer"])
+
+    st.divider()
+    st.subheader("What-if recommendation simulator")
+    st.write("Adjust two titles, their ratings, or the feature source. Compare the actual top ten under the two settings.")
+    scenarios = {
+        "Raise Toy Story from 3 to 5 stars": ((1,480), (3.0,4.0), (5.0,4.0), ("genres","genres")),
+        "Add tags to the genres baseline": ((1,480), (4.0,4.0), (4.0,4.0), ("genres","tfidf")),
+        "Lower Jumanji from 4 to 2 stars": ((2,1), (4.0,2.0), (2.0,2.0), ("genres","genres")),
+    }
+    scenario = st.selectbox("Demo scenario", list(scenarios))
+    prefix = f"bonus_{list(scenarios).index(scenario)}"
+    item_ids, before, after, sources = scenarios[scenario]
+    feature_names = {"genres": "Genres", "tfidf": "Genres and tags"}
+    st.caption("Only ratings of at least 3.5 stars shape the profile. The team’s popularity baseline is used without usable liked movies.")
+    with st.form(prefix + "_sim"):
+        picks = [st.selectbox(f"Movie {i+1}", catalog, index=catalog.index(state["items"].get_loc(mid)),
+                              format_func=title_labels.get, key=f"{prefix}_movie_{i}") for i, mid in enumerate(item_ids)]
+        cols = st.columns(2)
+        fields = []
+        for col, label, defaults, default_source in zip(cols, ("Original", "What-if"), (before, after), sources):
+            with col:
+                st.markdown(f"**{label}**")
+                stars = [st.slider(f"{label} rating for movie {i+1}", .5, 5.0, value, .5,
+                                   key=f"{prefix}_{label}_{i}") for i,value in enumerate(defaults)]
+                feature = st.selectbox(f"{label} features", list(feature_names), index=list(feature_names).index(default_source),
+                                       format_func=feature_names.get, key=f"{prefix}_{label}_features")
+                fields.append((stars,feature))
+        compare = st.form_submit_button("Compare recommendations", type="primary")
+    if compare:
+        if len(set(picks)) != 2:
+            st.session_state.pop(prefix+"_comparison",None)
+            st.warning("Choose two different movies.")
         else:
-            st.info("Pick a movie to see recommendations.")
-    else:
-        picks = st.multiselect("Choose up to five movies you’ve seen", catalog, max_selections=5,
-                               format_func=title_labels.get)
-        if not picks:
-            st.info("Add a movie to see a rating control. Try giving a favorite at least 3.5 stars.")
+            st.session_state[prefix+"_comparison"] = [simulate_profile(state,picks,*settings) for settings in fields]
+    result = st.session_state.get(prefix+"_comparison")
+    if result:
+        titles = []
+        for col,label,(indices,fallback) in zip(st.columns(2),("Original top 10","What-if top 10"),result):
+            with col:
+                st.markdown(f"**{label}**")
+                st.caption("Training popularity" if fallback else "Content profile")
+                st.dataframe(pd.DataFrame({"Rank": range(1,11),"Movie":movies.iloc[indices].title.to_numpy()}),
+                             hide_index=True,width="stretch")
+            titles.append(set(indices))
+        shared = len(titles[0] & titles[1])
+        st.metric("Titles in both lists", f"{shared} / 10")
+        st.bar_chart(pd.Series({"Shared":shared,"New in the what-if list":10-shared},name="Titles"))
+        st.caption("Compare the ranks and overlap to see model sensitivity. This simulation does not establish causation.")
+
+
+if __name__ == "__main__":
+    st.set_page_config(page_title="MovieLens Recommender", page_icon="🎬", layout="centered")
+    st.title("MovieLens Recommender")
+    st.write("Find something to watch by picking a movie you like or rating a few you’ve seen.")
+    try:
+        movies, state, clusters, settings, ranking, rating_error = app_data(root)
+    except (OSError, KeyError, ValueError):
+        st.error("The MovieLens data could not be loaded. Reload this page. For a local run, check that both project archives and the audience CSV are beside the app.")
+        st.stop()
+
+    title_labels = movies.title.to_dict()
+    catalog = sorted(title_labels, key=lambda index: title_labels[index].casefold())
+    example = state["items"].get_loc(1)
+    discovery, audiences, evaluation, assistant_lab = st.tabs(["Find movies", "Audience insights", "Compare models", "Ask & what-if"])
+
+    with discovery:
+        mode = st.radio("How do you want to find movies?", ["Pick one movie", "Rate movies you’ve seen"], horizontal=True)
+        with st.expander("Recommendation settings"):
+            size = st.slider("Number of recommendations", min_value=5, max_value=20, value=10)
+            source = st.radio("Match using", ["Genres and tags", "Genres only"], horizontal=True,
+                              help="Tags add descriptions such as mood and theme when viewers provided them.")
+        features = "tfidf" if source == "Genres and tags" else "genres"
+
+        if mode == "Pick one movie":
+            seed = st.selectbox("Pick a movie you like", catalog, index=catalog.index(example), format_func=title_labels.get,
+                                help="Type part of the title or its release year to search.")
+            if seed is not None:
+                st.subheader(f"More like {title_labels[seed]}")
+                st.caption("Pick another title to update this list. The movie you picked is excluded.")
+                show_content_list([seed], np.ones(1), features, size, [seed])
+            else:
+                st.info("Pick a movie to see recommendations.")
         else:
-            with st.form("preferences"):
-                st.caption("Ratings of 3.5 stars and up guide the recommendations. Every movie you add is excluded from the list.")
-                ratings = np.array([
-                    st.select_slider(f"Stars for {title_labels[pick]}", options=[v / 2 for v in range(1, 11)],
-                                     value=4.0, key=f"stars_{pick}")
-                    for pick in picks
-                ])
-                submitted = st.form_submit_button("Recommend movies", type="primary")
-            if submitted:
-                st.session_state["rated_movies_result"] = (tuple(picks), ratings)
-            saved = st.session_state.get("rated_movies_result")
-            if saved is not None and saved[0] == tuple(picks):
-                ratings = saved[1]
-                positive = ratings >= 3.5
-                st.subheader("Your recommendations")
-                if positive.any():
-                    st.caption("Based on the genres and tags of movies you liked." if features == "tfidf"
-                               else "Based on the genres of movies you liked.")
-                    show_content_list(np.asarray(picks)[positive], ratings[positive] - 2.5, features, size, picks)
-                else:
-                    st.caption("You rated every selected movie below 3.5 stars. Here are popular movies you haven’t selected.")
-                    show_list(state["popularity"], picks, size, "Number of ratings")
+            picks = st.multiselect("Choose up to five movies you’ve seen", catalog, max_selections=5,
+                                   format_func=title_labels.get)
+            if not picks:
+                st.info("Add a movie to see a rating control. Try giving a favorite at least 3.5 stars.")
+            else:
+                with st.form("preferences"):
+                    st.caption("Ratings of 3.5 stars and up guide the recommendations. Every movie you add is excluded from the list.")
+                    ratings = np.array([
+                        st.select_slider(f"Stars for {title_labels[pick]}", options=[v / 2 for v in range(1, 11)],
+                                         value=4.0, key=f"stars_{pick}")
+                        for pick in picks
+                    ])
+                    submitted = st.form_submit_button("Recommend movies", type="primary")
+                if submitted:
+                    st.session_state["rated_movies_result"] = (tuple(picks), ratings)
+                saved = st.session_state.get("rated_movies_result")
+                if saved is not None and saved[0] == tuple(picks):
+                    ratings = saved[1]
+                    positive = ratings >= 3.5
+                    st.subheader("Your recommendations")
+                    if positive.any():
+                        st.caption("Based on the genres and tags of movies you liked." if features == "tfidf"
+                                   else "Based on the genres of movies you liked.")
+                        show_content_list(np.asarray(picks)[positive], ratings[positive] - 2.5, features, size, picks)
+                    else:
+                        st.caption("You rated every selected movie below 3.5 stars. Here are popular movies you haven’t selected.")
+                        show_list(state["popularity"], picks, size, "Number of ratings")
 
-with audiences:
-    st.subheader("How viewing habits differ")
-    st.write("Explore three groups found in the rating histories of 610 MovieLens viewers.")
-    counts = clusters.cluster_name.value_counts().rename("Viewers")
-    st.bar_chart(counts, horizontal=True, color="#297D79")
-    segment = st.selectbox("Choose a viewer group", counts.index.tolist())
-    profile = clusters[clusters.cluster_name.eq(segment)]
-    metrics = st.columns(3)
-    metrics[0].metric("Viewers", len(profile))
-    metrics[1].metric("Average stars", f"{profile.user_mean_rating.mean():.2f} / 5")
-    metrics[2].metric("Average release year", f"{profile.avg_release_year.mean():.0f}")
-    preferences = profile.filter(regex="^pref_").mean()
-    preferences.index = preferences.index.str.removeprefix("pref_").str.replace("_", " ").str.title()
-    st.subheader("Genres this group rates higher or lower")
-    st.caption("Positive bars show genres this group tends to rate above its own average. Negative bars show the reverse.")
-    st.bar_chart(preferences.sort_values().rename("Difference from usual star rating"), horizontal=True, color="#297D79")
-    st.caption("These groups overlap. The clustering separation score (silhouette) was 0.079.")
+    with audiences:
+        st.subheader("How viewing habits differ")
+        st.write("Explore three groups found in the rating histories of 610 MovieLens viewers.")
+        counts = clusters.cluster_name.value_counts().rename("Viewers")
+        st.bar_chart(counts, horizontal=True, color="#297D79")
+        segment = st.selectbox("Choose a viewer group", counts.index.tolist())
+        profile = clusters[clusters.cluster_name.eq(segment)]
+        metrics = st.columns(3)
+        metrics[0].metric("Viewers", len(profile))
+        metrics[1].metric("Average stars", f"{profile.user_mean_rating.mean():.2f} / 5")
+        metrics[2].metric("Average release year", f"{profile.avg_release_year.mean():.0f}")
+        preferences = profile.filter(regex="^pref_").mean()
+        preferences.index = preferences.index.str.removeprefix("pref_").str.replace("_", " ").str.title()
+        st.subheader("Genres this group rates higher or lower")
+        st.caption("Positive bars show genres this group tends to rate above its own average. Negative bars show the reverse.")
+        st.bar_chart(preferences.sort_values().rename("Difference from usual star rating"), horizontal=True, color="#297D79")
+        st.caption("These groups overlap. The clustering separation score (silhouette) was 0.079.")
 
-with evaluation:
-    st.subheader("How well the models recommended movies")
-    st.write("We hid each viewer’s later ratings, then checked what each model put in its first ten recommendations.")
-    metric = st.selectbox("Choose a measure", list(METRICS), format_func=lambda value: METRICS[value][0])
-    st.caption(METRICS[metric][1])
-    st.bar_chart(ranking.set_index("model")[metric].rename(METRICS[metric][0].split(" (")[0]),
-                 horizontal=True, color="#297D79")
-    with st.expander("See the full evaluation tables"):
-        st.markdown("**Ranking quality · 591 viewers with a relevant held-out movie**")
-        st.dataframe(ranking.round(4).rename(columns={key: label[0] for key, label in METRICS.items()}),
-                     hide_index=True, width="stretch")
-        st.markdown("**Star-rating prediction · 19,938 held-out ratings**")
-        st.caption("RMSE and MAE summarize star-rating errors. Lower is better.")
-        st.dataframe(rating_error.round(4), hide_index=True, width="stretch")
+    with evaluation:
+        st.subheader("How well the models recommended movies")
+        st.write("We hid each viewer’s later ratings, then checked what each model put in its first ten recommendations.")
+        metric = st.selectbox("Choose a measure", list(METRICS), format_func=lambda value: METRICS[value][0])
+        st.caption(METRICS[metric][1])
+        st.bar_chart(ranking.set_index("model")[metric].rename(METRICS[metric][0].split(" (")[0]),
+                     horizontal=True, color="#297D79")
+        with st.expander("See the full evaluation tables"):
+            st.markdown("**Ranking quality · 591 viewers with a relevant held-out movie**")
+            st.dataframe(ranking.round(4).rename(columns={key: label[0] for key, label in METRICS.items()}),
+                         hide_index=True, width="stretch")
+            st.markdown("**Star-rating prediction · 19,938 held-out ratings**")
+            st.caption("RMSE and MAE summarize star-rating errors. Lower is better.")
+            st.dataframe(rating_error.round(4), hide_index=True, width="stretch")
 
-    st.subheader("Try a model with a sample viewer")
-    st.caption("Sample viewers are anonymous rating histories from MovieLens. You can use the default viewer.")
-    selected = st.selectbox("Sample viewer", state["users"].tolist(), format_func=lambda uid: f"Viewer {uid}")
-    model = st.selectbox("Recommendation method", list(MODEL_NAMES), format_func=MODEL_NAMES.get,
-                         help="The first option combines recommendations based on similar viewers and on related movies.")
-    if st.button("Run this model", type="primary"):
-        user = state["users"].get_loc(selected)
-        excluded = state["observed"][user].indices
-        if model == "Hybrid CF":
-            scores = hybrid_scores(known_user_cf(user, "User CF"), known_user_cf(user, "Item CF"),
-                                   float(settings.loc[model, "item_weight"]))
-            score_label = "Rating adjustment"
-        elif model in {"User CF", "Item CF"}:
-            scores = known_user_cf(user, model)
-            score_label = "Rating adjustment"
-        elif model == "Popularity":
-            scores = state["popularity"]
-            score_label = "Number of ratings"
-        else:
-            rated = state["ratings"][user]
-            positive = rated.data >= 3.5
-            picks = rated.indices[positive] if positive.any() else rated.indices
-            weights = rated.data[positive] - 2.5 if positive.any() else np.ones(len(picks))
-            features = state["genres" if model == "Genre profile" else "tfidf"]
-            scores = seed_scores(picks, weights, features)
-            score_label = "Match score"
-        st.session_state["model_result"] = (selected, model, scores, excluded, score_label)
+        st.subheader("Try a model with a sample viewer")
+        st.caption("Sample viewers are anonymous rating histories from MovieLens. You can use the default viewer.")
+        selected = st.selectbox("Sample viewer", state["users"].tolist(), format_func=lambda uid: f"Viewer {uid}")
+        model = st.selectbox("Recommendation method", list(MODEL_NAMES), format_func=MODEL_NAMES.get,
+                             help="The first option combines recommendations based on similar viewers and on related movies.")
+        if st.button("Run this model", type="primary"):
+            user = state["users"].get_loc(selected)
+            excluded = state["observed"][user].indices
+            if model == "Hybrid CF":
+                scores = hybrid_scores(known_user_cf(user, "User CF"), known_user_cf(user, "Item CF"),
+                                       float(settings.loc[model, "item_weight"]))
+                score_label = "Rating adjustment"
+            elif model in {"User CF", "Item CF"}:
+                scores = known_user_cf(user, model)
+                score_label = "Rating adjustment"
+            elif model == "Popularity":
+                scores = state["popularity"]
+                score_label = "Number of ratings"
+            else:
+                rated = state["ratings"][user]
+                positive = rated.data >= 3.5
+                picks = rated.indices[positive] if positive.any() else rated.indices
+                weights = rated.data[positive] - 2.5 if positive.any() else np.ones(len(picks))
+                features = state["genres" if model == "Genre profile" else "tfidf"]
+                scores = seed_scores(picks, weights, features)
+                score_label = "Match score"
+            st.session_state["model_result"] = (selected, model, scores, excluded, score_label)
 
-    saved = st.session_state.get("model_result")
-    if saved is not None and saved[:2] == (selected, model):
-        _, _, scores, excluded, score_label = saved
-        st.subheader(f"Recommendations for viewer {selected}")
-        st.caption(f"Method: {MODEL_NAMES[model]}. Movies already rated by the viewer are excluded.")
-        show_list(scores, excluded, 10, score_label)
+        saved = st.session_state.get("model_result")
+        if saved is not None and saved[:2] == (selected, model):
+            _, _, scores, excluded, score_label = saved
+            st.subheader(f"Recommendations for viewer {selected}")
+            st.caption(f"Method: {MODEL_NAMES[model]}. Movies already rated by the viewer are excluded.")
+            show_list(scores, excluded, 10, score_label)
 
-st.caption("Data: GroupLens MovieLens ml-latest-small. AIE323 Data Mining · Project 5.")
+    with assistant_lab:
+        show_bonus(movies, state, clusters, ranking, rating_error, catalog, title_labels)
+
+    st.caption("Data: GroupLens MovieLens ml-latest-small. AIE323 Data Mining · Project 5.")

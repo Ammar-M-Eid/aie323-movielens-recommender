@@ -6,7 +6,9 @@ The project combines an exploratory MovieLens study, user and item collaborative
 
 ## Open the deployed app
 
-[MovieLens Recommender](https://ammar-m-eid.github.io/aie323-movielens-recommender/) opens a quick browser interface using the project’s trained catalog genre vectors and training popularity counts. Choose a title or enter ratings to compute a real recommendation list. [Open the full Streamlit dashboard](https://ammar-m-eid.github.io/aie323-movielens-recommender/?full=1) for the additional algorithms, audience charts, and evaluation. The full dashboard downloads its Python runtime on first visit and takes longer to start.
+[MovieLens Recommender](https://ammar-m-eid.github.io/aie323-movielens-recommender/) opens a quick browser interface using the project’s trained catalog genre vectors and training popularity counts. Choose a title or enter ratings to compute a real recommendation list. [Open the full Streamlit dashboard](https://ammar-m-eid.github.io/aie323-movielens-recommender/?full=1) for the additional algorithms, audience charts, and model evaluation. The dashboard also includes an Ask & what-if tab. The full dashboard downloads its Python runtime on first visit and takes longer to start.
+
+[Open the public bonus page](https://ammar-m-eid.github.io/aie323-movielens-recommender/bonus.html) for the data assistant and what-if simulator. It loads the fitted content vectors and project evidence directly in the browser.
 
 ## Run on your computer
 
@@ -25,6 +27,7 @@ Open http://localhost:8501. For the analysis notebook, install JupyterLab separa
 2. **Rate movies you’ve seen** lets you add up to five titles. Ratings of at least 3.5 stars build your preference profile. If every rating is lower, the app shows popular titles. It excludes all selected films.
 3. **Audience insights** explains the team’s three viewer groups. The second chart shows what each group rates above or below its usual star rating.
 4. **Compare models** explains five ranking measures, provides the full rating and ranking tables, and lets you test six methods with an anonymous sample viewer. No MovieLens account is required.
+5. **Ask & what-if** answers from the project’s benchmarks, catalog, and audience groups. Two movie selections, four ratings, and the feature-source controls determine the two recommendation lists.
 
 
 ## Reproduce the analysis
@@ -52,6 +55,32 @@ On 19,938 held-out movie ratings, User CF achieved the lowest RMSE (0.9191) and 
 | Individual understanding and discussion | 3 | Week 13 discussion. Each of the six students is assessed individually. |
 
 **EDA chart index** — genre distribution, rating distribution, most-rated movies, highest-rated movies, mean rating by genre, ratings per user, ratings per movie, release years, rating activity over time, most-used tags, popularity versus average rating, and interaction sparsity.
+
+## Bonus testing
+
+The public [Ask MovieLens and compare scenarios](https://ammar-m-eid.github.io/aie323-movielens-recommender/bonus.html) page includes the natural-language assistant and what-if simulator. Both also appear in the Streamlit app. The browser assistant uses weighted intent matching on example questions, identifies named MovieLens titles, and retrieves supported project evidence. It declines out-of-scope questions and uses no external language service.
+
+| Tested question | Answer verified against |
+|---|---|
+| Which model had the best ranking quality? | Phase 5 ranking CSV: **Hybrid CF**, NDCG@10 **0.1004** across **591** viewers. |
+| Which model predicts star ratings most accurately? | Phase 5 rating CSV: **User CF**, RMSE **0.9191** and MAE **0.7048** across **19,938** ratings. |
+| What are the audience groups like? | Original team cluster labels: **195** Active Classic & Niche, **98** Crime & Thriller, and **317** Mainstream & Modern viewers. |
+| What movies match Toy Story? | Fitted genre/tag vectors: **Monsters, Inc. (2001)** is the first metadata match. |
+
+| Preset | Measured change in the top ten | Interpretation |
+|---|---|---|
+| Raise Toy Story from 3 to 5 stars | **0/10** shared titles | Toy Story crosses the threshold and joins the profile, alongside Jurassic Park. |
+| Add tags while keeping both ratings at 4 | **0/10** shared titles | The same ratings are used in a different feature space. |
+| Lower Jumanji from 4 to 2 | **0/10** shared titles | Both ratings fall below 3.5, so training popularity supplies the new list. |
+
+The simulator shows both ranked lists, shared and moved titles, and comparative genre bars. These scenario results describe model sensitivity. They do not establish causation.
+
+Rebuild the bonus snapshot and verify both implementations:
+
+    python export_bonus_data.py
+    python verify_bonus.py
+
+Verification requires Node.js in addition to the Python project dependencies.
 
 ## Week 13 submission
 

@@ -45,8 +45,9 @@
       <h1>MovieLens Recommender</h1>
       <p class="quiet">Pick a movie you like or rate a few you’ve seen. We’ll find other films with similar genres.</p>
       <nav class="resources" aria-label="Project resources">
+        <a href="./bonus.html">Ask MovieLens and try what-if analysis</a>
         <a href="?full=1">Open full Streamlit dashboard</a>
-        <a href="./MovieLens_Demo.mp4">Watch the 3-minute walkthrough</a>
+        <a href="./MovieLens_Demo.mp4">Watch the project demo</a>
         <a href="https://github.com/Ammar-M-Eid/aie323-movielens-recommender">Project files and rubric</a>
       </nav>
       <section class="panel" aria-label="Recommendation inputs">
@@ -112,7 +113,7 @@
             "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl",
           ],
           files: Object.fromEntries(names.map(name => [name, {
-            url: new URL(name === "streamlit_app.py" ? name + "?view=2" : name, document.baseURI).href,
+            url: new URL(name === "streamlit_app.py" ? name + "?view=bonus1" : name, document.baseURI).href,
           }])),
         }, element("streamlit"));
       } catch {

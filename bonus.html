@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ask MovieLens and compare scenarios</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{color-scheme:light;--bg:#f2f7f6;--paper:#fff;--ink:#18353c;--quiet:#425b62;--line:#d1dfdd;--accent:#175f57}
+  *{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:1rem/1.5 system-ui,sans-serif}
+  main{width:min(100% - 2rem,66rem);margin:auto;padding:1.8rem 0 3rem}h1,h2,h3,p{margin-top:0}
+  h1{font-size:clamp(1.95rem,4vw,3.25rem);line-height:1.12;margin-bottom:.6rem}h2{font-size:1.55rem}
+  a{color:var(--accent);text-underline-offset:.2em}.quiet{color:var(--quiet)}nav{display:flex;gap:.8rem 1.2rem;flex-wrap:wrap;margin-bottom:1.25rem}
+  .panel{border:1px solid var(--line);background:var(--paper);border-radius:1rem;padding:clamp(.8rem,3vw,1.5rem);margin:1rem 0}
+  label{display:block;font-weight:650;margin-bottom:.15rem}
+  input,select,button{font:inherit;border:1px solid #819b96;border-radius:.4rem;background:white;color:inherit;min-height:2.5rem;padding:.38rem .6rem;max-width:100%}
+  input,select{width:100%}button{cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:white}
+  button:disabled{opacity:.65;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #376dce;outline-offset:2px}
+  .actions{display:flex;flex-wrap:wrap;gap:.4rem;margin:.65rem 0}.answer{border-left:.28rem solid var(--accent);padding:.65rem .9rem;margin-top:.65rem;background:var(--bg)}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:.8rem 0}
+  .setting{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.6rem; margin-bottom:.6rem}
+  .field{margin-bottom:.7rem}.results{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem}
+  table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{padding:.28rem .4rem;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+  .chart{display:grid;gap:.55rem}.bar-row{display:grid;grid-template-columns:7rem minmax(0,1fr) auto;gap:.45rem;align-items:center;font-size:.87rem}
+  .track{height:.55rem;background:#e8efee;border-radius:1rem}.bar{height:100%;border-radius:1rem;background:#276b62}.bar.after{background:#8c4b1c}
+  @media(max-width:40rem){.grid{grid-template-columns:1fr}.setting{grid-template-columns:1fr 1fr}}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <nav aria-label="Project pages">
+    <a href="./">Find movies</a>
+    <a href="./?full=1">Full Streamlit dashboard</a>
+    <a href="https://github.com/Ammar-M-Eid/aie323-movielens-recommender#bonus-testing">Bonus evidence on GitHub</a>
+  </nav>
+  <h1>Ask MovieLens and compare scenarios</h1>
+  <p class="quiet">AIE323 Data Mining · Guided Project 5 bonus</p>
+  <p id="load-state" role="status">Loading the MovieLens model and benchmark evidence…</p>
+  <div id="workspace" hidden>
+    <section class="panel" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask the data assistant</h2>
+      <p>Ask about matching movies, benchmark scores, audience groups, or the dataset. The assistant answers from the project’s results.</p>
+      <div class="actions" id="examples" aria-label="Example questions"></div>
+      <form id="question-form">
+        <div class="field"><label for="question">Your question</label><input id="question" required maxlength="240" placeholder="Which model had the best NDCG?"></div>
+        <button type="submit" class="primary">Ask</button>
+      </form>
+      <div class="answer" id="answer-box" aria-live="polite" hidden>
+        <p id="question-shown" class="quiet"></p><p id="answer"></p><a id="evidence" hidden></a>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="sim-heading">
+      <h2 id="sim-heading">What-if recommendation simulator</h2>
+      <p>Compare the top ten under two settings. Change two movies, their ratings, or the features used to find matches.</p>
+      <form id="sim-form">
+        <div class="field"><label for="preset">Demo scenario</label><select id="preset"></select></div>
+        <datalist id="movie-options"></datalist>
+        <div class="grid">
+          <div><label for="movie-0">Movie 1</label><input id="movie-0" list="movie-options" required></div>
+          <div><label for="movie-1">Movie 2</label><input id="movie-1" list="movie-options" required></div>
+        </div>
+        <div class="grid" id="settings"></div>
+        <p class="quiet">Ratings of 3.5 stars or higher shape the profile. A profile with no usable likes falls back to training popularity.</p>
+        <button type="submit" class="primary">Compare recommendations</button>
+        <p id="validation" role="status"></p>
+      </form>
+      <div id="comparison" class="results" hidden aria-live="polite">
+        <h3>What changed</h3><p id="summary"></p><p id="interpretation"></p>
+        <div class="grid" id="lists"></div>
+        <h3>Genre mix in the two top tens</h3>
+        <p class="quiet">Count of films per genre. A film can appear in more than one genre.</p>
+        <div class="chart" id="genre-chart"></div>
+        <p class="quiet">These changes describe model behavior. They do not establish causation.</p>
+      </div>
+    </section>
+  </div>
+  <noscript>Enable JavaScript to use the bonus features.</noscript>
+</main>
+<script type="module">
+  import {makeBonusModel, examples, presets, featureLabels} from "./bonus_model.mjs";
+  const by=id=>document.getElementById(id);
+  const node=(tag,value)=>{const el=document.createElement(tag); if(value!==undefined)el.textContent=value; return el;};
+  const repo="https://github.com/Ammar-M-Eid/aie323-movielens-recommender";
+  const evidenceLinks={
+    rating:["Phase 5 rating benchmark",repo+"/blob/main/Phase5_Deliverables.zip"],
+    ranking:["Phase 5 ranking benchmark",repo+"/blob/main/Phase5_Deliverables.zip"],
+    audience:["Team K-means cluster summary",repo+"/blob/main/kmeans_cluster_summary.csv"],
+    catalog:["MovieLens training features and notebook",repo+"/blob/main/Phase5_Deliverables.zip"],
+    training:["Prepared MovieLens fitting data",repo+"/tree/main"],
+  };
+  async function getJson(path){
+    const response=await fetch(path);
+    if(!response.ok) throw new Error("Could not retrieve "+path);
+    return response.json();
+  }
+  async function open(){
+    const model=makeBonusModel(...await Promise.all([getJson("./recommendation_catalog.json"),getJson("./bonus_snapshot.json")]));
+    const showAnswer=question=>{
+      const result=model.answer(question);
+      by("question").value=question;
+      by("question-shown").textContent=question;
+      by("answer").textContent=result.text;
+      by("answer-box").hidden=false;
+      const link=by("evidence");
+      link.hidden=!result.source;
+      if(result.source) [link.textContent,link.href]=evidenceLinks[result.source];
+    };
+    examples.forEach(text=>{
+      const button=node("button",text);
+      button.type="button";
+      button.onclick=()=>showAnswer(text);
+      by("examples").append(button);
+    });
+    by("question-form").addEventListener("submit",event=>{
+      event.preventDefault();
+      showAnswer(by("question").value.trim());
+    });
+
+    const titles=new Map(model.movies.map(movie=>[movie.title,movie.id]));
+    const options=document.createDocumentFragment();
+    for(const title of [...titles.keys()].sort((a,b)=>a.localeCompare(b))) options.append(new Option(title));
+    by("movie-options").append(options);
+    function controlText(container,labelText,id,values){
+      const field=node("div");
+      field.className="field";
+      const label=node("label",labelText);
+      label.htmlFor=id;
+      const select=node("select");
+      select.id=id;
+      for(const [value,title] of values) select.add(new Option(title,value));
+      field.append(label,select);
+      container.append(field);
+    }
+    for(const [key,text] of [["before","Original"],["after","What-if"]]){
+      const area=node("section");
+      area.append(node("h3",text));
+      const ratingFields=node("div");
+      ratingFields.className="setting";
+      const stars=Array.from({length:10},(_,i)=>[(i+1)/2,((i+1)/2).toFixed(1)+" stars"]);
+      controlText(ratingFields,"Movie 1 rating",key+"-0",stars);
+      controlText(ratingFields,"Movie 2 rating",key+"-1",stars);
+      area.append(ratingFields);
+      controlText(area,"Feature source",key+"-source",Object.entries(featureLabels));
+      by("settings").append(area);
+    }
+    function loadPreset(){
+      const preset=presets[Number(by("preset").value)];
+      preset.ids.forEach((id,i)=>{
+        by("movie-"+i).value=model.byId.get(id).title;
+        by("before-"+i).value=preset.before[i];
+        by("after-"+i).value=preset.after[i];
+      });
+      by("before-source").value=preset.sources[0];
+      by("after-source").value=preset.sources[1];
+      by("validation").textContent="";
+      by("comparison").hidden=true;
+    }
+    presets.forEach((preset,i)=>by("preset").add(new Option(preset.label,i)));
+    by("preset").addEventListener("change",loadPreset);
+    loadPreset();
+
+    function table(items,header,fallback){
+      const out=node("section");
+      out.append(node("h3",header),node("p",fallback?"Training popularity":"Content profile"));
+      const t=node("table"),head=node("thead"),headRow=node("tr"),body=node("tbody");
+      for(const title of ["Rank","Movie"]){const th=node("th",title);th.scope="col";headRow.append(th);}
+      head.append(headRow);
+      items.forEach((movie,i)=>{const row=node("tr");row.append(node("td",i+1),node("td",movie.title));body.append(row);});
+      t.append(head,body);out.append(t);
+      return out;
+    }
+    by("sim-form").addEventListener("submit", event=>{
+      event.preventDefault();
+      by("validation").textContent="";
+      try {
+        const setting={
+          ids:[0,1].map(i=>titles.get(by("movie-"+i).value.trim())),
+          before:[0,1].map(i=>Number(by("before-"+i).value)),
+          after:[0,1].map(i=>Number(by("after-"+i).value)),
+          sources:[by("before-source").value,by("after-source").value],
+        };
+        const result=model.compare(setting);
+        by("summary").textContent=result.overlap+" of 10 titles appear in both lists. "+
+          (10-result.overlap)+" are new and "+result.moved+" shared titles moved.";
+        const preset=presets[Number(by("preset").value)];
+        const exact=["ids","before","after","sources"].every(key=>JSON.stringify(setting[key])===JSON.stringify(preset[key]));
+        by("interpretation").textContent=exact?preset.explanation:
+          (result.original.fallback!==result.changed.fallback?"The change switched between metadata matching and training popularity.":
+           result.overlap===10 && result.moved===0?"These settings produced the same ranked top ten.":"Compare the ranked lists and genre counts below to see the effect on this profile.");
+        by("lists").replaceChildren(table(result.original.items,"Original top ten",result.original.fallback),
+                                    table(result.changed.items,"What-if top ten",result.changed.fallback));
+        const bins=model.genres.map((genre,i)=>[genre,result.mix[0][i],result.mix[1][i]])
+          .filter(([,a,b])=>a+b).sort((a,b)=>(b[1]+b[2])-(a[1]+a[2])).slice(0,6);
+        by("genre-chart").replaceChildren(...bins.flatMap(([genre,a,b])=>[a,b].map((count,j)=>{
+          const row=node("div");
+          row.className="bar-row";
+          const track=node("div"),bar=node("div");
+          track.className="track";track.setAttribute("aria-hidden","true");
+          bar.className=j?"bar after":"bar";
+          bar.style.width=count*10+"%";
+          track.append(bar);
+          row.append(node("span",j?"What-if":"Original"),track,node("span",genre+" "+count+"/10"));
+          return row;
+        })));
+        by("comparison").hidden=false;
+      } catch(error){
+        by("comparison").hidden=true;
+        by("validation").textContent=error.message;
+      }
+    });
+    by("load-state").hidden=true;
+    by("workspace").hidden=false;
+  }
+  open().catch(()=>by("load-state").textContent="The project data could not be loaded. Reload the page to try again.");
+</script>
+</body>
+</html>
